@@ -81,6 +81,7 @@ export function htmlDocument(args: {
       ${p.adresse ? `<div>${echapper(p.adresse)}</div>` : ""}
       ${telephones ? `<div>${telephones}</div>` : ""}
       ${p.email ? `<div>${echapper(p.email)}</div>` : ""}
+      ${p.site_web ? `<div>${echapper(p.site_web)}</div>` : ""}
       ${legal.map((l) => `<div>${l}</div>`).join("")}
     </div>`;
 
@@ -264,7 +265,7 @@ export function htmlDocument(args: {
     ? `<div class="images-notes">${d.images_notes.map((u) => `<img src="${echapper(u)}" alt="">`).join("")}</div>` : ""}</div>` : ""}
   ${signatures}
 </div>
-  ${p.pied_facture || p.site_web ? `<div class="pied">${[multiligne(p.pied_facture), echapper(p.site_web)].filter(Boolean).join("<br>")}</div>` : ""}
+  ${p.pied_facture ? `<div class="pied">${multiligne(p.pied_facture)}</div>` : ""}
 </div></body></html>`;
 }
 

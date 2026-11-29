@@ -209,106 +209,112 @@ const ecrans = [
   },
 ];
 
-function rendre(nom, html, dossier, l, h) {
+export function rendre(nom, html, dossier, l, h, echelle = 1) {
   const fichier = join(travail, `${nom}.html`);
   writeFileSync(fichier, html);
   const png = join(dossier, `${nom}.png`);
   execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
-    `--window-size=${l},${h}`, "--force-device-scale-factor=1", "--virtual-time-budget=8000",
+    `--window-size=${l},${h}`, `--force-device-scale-factor=${echelle}`, "--virtual-time-budget=8000",
     `--screenshot=${png}`, pathToFileURL(fichier).href], { stdio: "ignore" });
   console.log("✓", png);
 }
 
-if (existsSync(travail)) rmSync(travail, { recursive: true, force: true });
-mkdirSync(travail, { recursive: true });
-mkdirSync(sortie, { recursive: true });
-for (const e of ecrans) rendre(e.nom, page(e.corps), sortie, L, H);
+// Éléments communs réutilisés par les visuels des réseaux sociaux (capture/reseaux.mjs)
+export { ic, svg, entree, telephone, pastille, notification, carteDocument, CLIENT_FICTIF, ici, travail };
 
-// Autres tailles iPhone exigées par App Store Connect (redimensionnement des visuels 6,5")
-const TAILLES_IPHONE = { "iphone-6.3": [1206, 2622], "iphone-6.9": [1320, 2868] };
-const pnpm = join(ici, "..", "node_modules", ".pnpm");
-const sharp = createRequire(import.meta.url)(join(pnpm, readdirSync(pnpm).find((d) => d.startsWith("sharp@")), "node_modules", "sharp"));
-for (const [dossier, [l, h]] of Object.entries(TAILLES_IPHONE)) {
-  mkdirSync(join(sortie, dossier), { recursive: true });
-  for (const e of ecrans) {
-    const cible = join(sortie, dossier, `${e.nom}.png`);
-    await sharp(join(sortie, `${e.nom}.png`)).resize(l, h, { fit: "cover" }).png().toFile(cible);
-    console.log("✓", cible);
-  }
-}
+// Lancé directement (node capture/generer.mjs) : visuels de la fiche App Store
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  if (existsSync(travail)) rmSync(travail, { recursive: true, force: true });
+  mkdirSync(travail, { recursive: true });
+  mkdirSync(sortie, { recursive: true });
+  for (const e of ecrans) rendre(e.nom, page(e.corps), sortie, L, H);
 
-// --- iPad 13" ---
-const LI = 2064, HI = 2752;
-const dossierIpad = join(ici, "input-ipad");
-const capturesIpad = existsSync(dossierIpad) ? readdirSync(dossierIpad).filter((f) => /\.(png|jpe?g)$/i.test(f)) : [];
-const captureIpad = (num) => {
-  const f = capturesIpad.find((n) => n.startsWith(num));
-  return f ? pathToFileURL(join(dossierIpad, f)).href : null;
-};
-/** iPad : cadre à bords fins, capture à sa taille d'origine (portrait). */
-const tablette = (src, style, retouche = "") => `<div class="tel" style="border-radius:96px;padding:34px;${style}">
-    <div class="ecran" style="border-radius:64px"><img src="${src}" style="width:1640px;display:block">
-      <div style="position:absolute;inset:0;transform:scale(${1640 / 2048});transform-origin:0 0;width:2048px;height:2732px">${barreIpad}${retouche}</div>
-    </div></div>`;
-
-// Retouches des captures iPad (coordonnées de la capture 2048 × 2732) : barre d'état en français,
-// client réel « MCS » remplacé par un client fictif
-const POLICE = "font-family:-apple-system,'SF Pro Text','Segoe UI',sans-serif";
-const cache = (x, y, l, h, fond, contenu) =>
-  `<div style="position:absolute;left:${x}px;top:${y}px;width:${l}px;height:${h}px;background:${fond};${POLICE}">${contenu}</div>`;
-const texte = (x, y, taille, gras, couleur, t) =>
-  `<div style="position:absolute;left:${x}px;top:${y}px;font-size:${taille}px;line-height:1;font-weight:${gras ? 600 : 400};color:${couleur};white-space:nowrap">${t}</div>`;
-const barreIpad = cache(0, 0, 2048, 66, "#F4F6F4", `
-  ${texte(33, 15, 32, true, "#111", "9:41&nbsp;&nbsp;&nbsp;dim. 22 nov.")}
-  <div style="position:absolute;right:30px;top:14px;display:flex;gap:10px;align-items:center;font-size:31px;font-weight:600;color:#111">
-    <svg width="34" height="22" viewBox="0 0 34 22"><g fill="#111"><rect x="0" y="14" width="6" height="8" rx="1.5"/><rect x="9" y="10" width="6" height="12" rx="1.5"/><rect x="18" y="5" width="6" height="17" rx="1.5"/><rect x="27" y="0" width="6" height="22" rx="1.5"/></g></svg>
-    <svg width="30" height="22" viewBox="0 0 30 22"><g fill="#111"><path d="M15 21l-4.2-4.6a6 6 0 0 1 8.4 0z"/><path d="M15 9.5a11.5 11.5 0 0 1 8 3.3l-2.3 2.5a8.2 8.2 0 0 0-11.4 0L7 12.8a11.5 11.5 0 0 1 8-3.3z"/><path d="M15 2.5a18.5 18.5 0 0 1 13 5.3l-2.3 2.5a15 15 0 0 0-21.4 0L2 7.8a18.5 18.5 0 0 1 13-5.3z"/></g></svg>
-    100&nbsp;%
-    <svg width="52" height="24" viewBox="0 0 52 24"><rect x="1" y="1" width="44" height="22" rx="7" fill="none" stroke="#111" stroke-opacity=".4" stroke-width="2"/><rect x="4" y="4" width="38" height="16" rx="4.5" fill="#111"/><path d="M48 8v8c1.6-.5 2.6-2.2 2.6-4s-1-3.5-2.6-4z" fill="#111" fill-opacity=".45"/></svg>
-  </div>`);
-const nomListe = (y) => cache(292, y - 22, 620, 46, "#fff", texte(6, 6, 30, true, "#111", "Awa Fall"));
-const enteteFacture = cache(258, 262, 700, 112, "#F4F6F4",
-  texte(6, 7, 45, true, "#111", "Awa Fall") + texte(6, 70, 29, false, "#5f6b63", "+221 77 000 00 07"));
-const RETOUCHES_IPAD = { "01": nomListe(730), "03": enteteFacture, "05": enteteFacture, "06": nomListe(1000) };
-const titreIpad = (gras, suite) => `<div class="titre" style="top:150px"><b style="font-size:220px">${gras}</b><span style="font-size:118px">${suite}</span></div>`;
-const ecransIpad = [
-  { num: "01", nom: "01-creez-vos-factures", titre: titreIpad("Créez", "vos factures en quelques secondes"), icone: "facture" },
-  { num: "02", nom: "02-pilotez-votre-boutique", titre: titreIpad("Pilotez", "votre boutique d'un coup d'œil"), icone: "graphique" },
-  { num: "03", nom: "03-alertes-de-stock", titre: titreIpad("Soyez alerté", "avant la <em>rupture</em> de stock"), icone: "cloche" },
-  { num: "05", nom: "05-envoyez-sur-whatsapp", titre: titreIpad("Partagez", "vos factures en <em>PDF</em>"), icone: "envoyer" },
-  { num: "06", nom: "06-suivez-vos-ventes", titre: titreIpad("Suivez", "chaque facture, payée ou non"), icone: "eclair" },
-];
-if (capturesIpad.length) {
-  /** Visuels au format iPad (largeur 2064), sur une hauteur donnée : la tablette est simplement plus visible en bas. */
-  const rendreIpad = (dossier, hauteur) => {
-    mkdirSync(dossier, { recursive: true });
-    for (const e of ecransIpad) {
-      const src = captureIpad(e.num);
-      if (!src) { console.log(`– iPad ${e.nom} : aucune capture ${e.num}… dans input-ipad`); continue; }
-      const alerte = e.num === "03"
-        ? notification("left:282px;top:1100px;width:1500px;transform:scale(1.32);transform-origin:50% 0", "Lait en poudre 400 g : plus que 10 Pcs en stock (seuil 10).")
-        : "";
-      rendre(e.nom, page(`${e.titre}${tablette(src, "left:178px;top:720px", RETOUCHES_IPAD[e.num])}${alerte}${pastille(e.icone, "left:1640px;top:620px;transform:scale(1.3)")}`, LI, hauteur), dossier, LI, hauteur);
-    }
-    // Liste des fonctions : même contenu que sur iPhone, centré
-    const liste = ecrans.find((e) => e.nom.startsWith("04"));
-    rendre(liste.nom, page(`<div style="position:absolute;left:${(LI - L) / 2}px;top:${(hauteur - HI) / 2}px;width:${L}px;height:${H}px;transform:scale(1.1);transform-origin:50% 0">${liste.corps}</div>`, LI, hauteur), dossier, LI, hauteur);
-  };
-  rendreIpad(join(sortie, "ipad"), HI);
-
-  // iPhone Duo (proportions proches de l'iPad) : mise en page iPad un peu plus haute, puis réduite à la taille exacte
-  const TAILLES_DUO = { "duo-interieur": [2007, 2853], "duo-exterieur": [1398, 2034] };
-  for (const [dossier, [l, h]] of Object.entries(TAILLES_DUO)) {
-    const brut = join(travail, dossier);
-    rendreIpad(brut, Math.round((LI * h) / l));
+  // Autres tailles iPhone exigées par App Store Connect (redimensionnement des visuels 6,5")
+  const TAILLES_IPHONE = { "iphone-6.3": [1206, 2622], "iphone-6.9": [1320, 2868] };
+  const pnpm = join(ici, "..", "node_modules", ".pnpm");
+  const sharp = createRequire(import.meta.url)(join(pnpm, readdirSync(pnpm).find((d) => d.startsWith("sharp@")), "node_modules", "sharp"));
+  for (const [dossier, [l, h]] of Object.entries(TAILLES_IPHONE)) {
     mkdirSync(join(sortie, dossier), { recursive: true });
-    for (const f of readdirSync(brut).filter((n) => n.endsWith(".png"))) {
-      const cible = join(sortie, dossier, f);
-      await sharp(join(brut, f)).resize(l, h, { fit: "cover" }).flatten({ background: "#fff" }).png().toFile(cible);
+    for (const e of ecrans) {
+      const cible = join(sortie, dossier, `${e.nom}.png`);
+      await sharp(join(sortie, `${e.nom}.png`)).resize(l, h, { fit: "cover" }).png().toFile(cible);
       console.log("✓", cible);
     }
   }
-} else {
-  console.log("iPad : déposez les captures dans capture/input-ipad (01…, 02…, 03…, 05…, 06…)");
+
+  // --- iPad 13" ---
+  const LI = 2064, HI = 2752;
+  const dossierIpad = join(ici, "input-ipad");
+  const capturesIpad = existsSync(dossierIpad) ? readdirSync(dossierIpad).filter((f) => /\.(png|jpe?g)$/i.test(f)) : [];
+  const captureIpad = (num) => {
+    const f = capturesIpad.find((n) => n.startsWith(num));
+    return f ? pathToFileURL(join(dossierIpad, f)).href : null;
+  };
+  /** iPad : cadre à bords fins, capture à sa taille d'origine (portrait). */
+  const tablette = (src, style, retouche = "") => `<div class="tel" style="border-radius:96px;padding:34px;${style}">
+      <div class="ecran" style="border-radius:64px"><img src="${src}" style="width:1640px;display:block">
+        <div style="position:absolute;inset:0;transform:scale(${1640 / 2048});transform-origin:0 0;width:2048px;height:2732px">${barreIpad}${retouche}</div>
+      </div></div>`;
+
+  // Retouches des captures iPad (coordonnées de la capture 2048 × 2732) : barre d'état en français,
+  // client réel « MCS » remplacé par un client fictif
+  const POLICE = "font-family:-apple-system,'SF Pro Text','Segoe UI',sans-serif";
+  const cache = (x, y, l, h, fond, contenu) =>
+    `<div style="position:absolute;left:${x}px;top:${y}px;width:${l}px;height:${h}px;background:${fond};${POLICE}">${contenu}</div>`;
+  const texte = (x, y, taille, gras, couleur, t) =>
+    `<div style="position:absolute;left:${x}px;top:${y}px;font-size:${taille}px;line-height:1;font-weight:${gras ? 600 : 400};color:${couleur};white-space:nowrap">${t}</div>`;
+  const barreIpad = cache(0, 0, 2048, 66, "#F4F6F4", `
+    ${texte(33, 15, 32, true, "#111", "9:41&nbsp;&nbsp;&nbsp;dim. 22 nov.")}
+    <div style="position:absolute;right:30px;top:14px;display:flex;gap:10px;align-items:center;font-size:31px;font-weight:600;color:#111">
+      <svg width="34" height="22" viewBox="0 0 34 22"><g fill="#111"><rect x="0" y="14" width="6" height="8" rx="1.5"/><rect x="9" y="10" width="6" height="12" rx="1.5"/><rect x="18" y="5" width="6" height="17" rx="1.5"/><rect x="27" y="0" width="6" height="22" rx="1.5"/></g></svg>
+      <svg width="30" height="22" viewBox="0 0 30 22"><g fill="#111"><path d="M15 21l-4.2-4.6a6 6 0 0 1 8.4 0z"/><path d="M15 9.5a11.5 11.5 0 0 1 8 3.3l-2.3 2.5a8.2 8.2 0 0 0-11.4 0L7 12.8a11.5 11.5 0 0 1 8-3.3z"/><path d="M15 2.5a18.5 18.5 0 0 1 13 5.3l-2.3 2.5a15 15 0 0 0-21.4 0L2 7.8a18.5 18.5 0 0 1 13-5.3z"/></g></svg>
+      100&nbsp;%
+      <svg width="52" height="24" viewBox="0 0 52 24"><rect x="1" y="1" width="44" height="22" rx="7" fill="none" stroke="#111" stroke-opacity=".4" stroke-width="2"/><rect x="4" y="4" width="38" height="16" rx="4.5" fill="#111"/><path d="M48 8v8c1.6-.5 2.6-2.2 2.6-4s-1-3.5-2.6-4z" fill="#111" fill-opacity=".45"/></svg>
+    </div>`);
+  const nomListe = (y) => cache(292, y - 22, 620, 46, "#fff", texte(6, 6, 30, true, "#111", "Awa Fall"));
+  const enteteFacture = cache(258, 262, 700, 112, "#F4F6F4",
+    texte(6, 7, 45, true, "#111", "Awa Fall") + texte(6, 70, 29, false, "#5f6b63", "+221 77 000 00 07"));
+  const RETOUCHES_IPAD = { "01": nomListe(730), "03": enteteFacture, "05": enteteFacture, "06": nomListe(1000) };
+  const titreIpad = (gras, suite) => `<div class="titre" style="top:150px"><b style="font-size:220px">${gras}</b><span style="font-size:118px">${suite}</span></div>`;
+  const ecransIpad = [
+    { num: "01", nom: "01-creez-vos-factures", titre: titreIpad("Créez", "vos factures en quelques secondes"), icone: "facture" },
+    { num: "02", nom: "02-pilotez-votre-boutique", titre: titreIpad("Pilotez", "votre boutique d'un coup d'œil"), icone: "graphique" },
+    { num: "03", nom: "03-alertes-de-stock", titre: titreIpad("Soyez alerté", "avant la <em>rupture</em> de stock"), icone: "cloche" },
+    { num: "05", nom: "05-envoyez-sur-whatsapp", titre: titreIpad("Partagez", "vos factures en <em>PDF</em>"), icone: "envoyer" },
+    { num: "06", nom: "06-suivez-vos-ventes", titre: titreIpad("Suivez", "chaque facture, payée ou non"), icone: "eclair" },
+  ];
+  if (capturesIpad.length) {
+    /** Visuels au format iPad (largeur 2064), sur une hauteur donnée : la tablette est simplement plus visible en bas. */
+    const rendreIpad = (dossier, hauteur) => {
+      mkdirSync(dossier, { recursive: true });
+      for (const e of ecransIpad) {
+        const src = captureIpad(e.num);
+        if (!src) { console.log(`– iPad ${e.nom} : aucune capture ${e.num}… dans input-ipad`); continue; }
+        const alerte = e.num === "03"
+          ? notification("left:282px;top:1100px;width:1500px;transform:scale(1.32);transform-origin:50% 0", "Lait en poudre 400 g : plus que 10 Pcs en stock (seuil 10).")
+          : "";
+        rendre(e.nom, page(`${e.titre}${tablette(src, "left:178px;top:720px", RETOUCHES_IPAD[e.num])}${alerte}${pastille(e.icone, "left:1640px;top:620px;transform:scale(1.3)")}`, LI, hauteur), dossier, LI, hauteur);
+      }
+      // Liste des fonctions : même contenu que sur iPhone, centré
+      const liste = ecrans.find((e) => e.nom.startsWith("04"));
+      rendre(liste.nom, page(`<div style="position:absolute;left:${(LI - L) / 2}px;top:${(hauteur - HI) / 2}px;width:${L}px;height:${H}px;transform:scale(1.1);transform-origin:50% 0">${liste.corps}</div>`, LI, hauteur), dossier, LI, hauteur);
+    };
+    rendreIpad(join(sortie, "ipad"), HI);
+
+    // iPhone Duo (proportions proches de l'iPad) : mise en page iPad un peu plus haute, puis réduite à la taille exacte
+    const TAILLES_DUO = { "duo-interieur": [2007, 2853], "duo-exterieur": [1398, 2034] };
+    for (const [dossier, [l, h]] of Object.entries(TAILLES_DUO)) {
+      const brut = join(travail, dossier);
+      rendreIpad(brut, Math.round((LI * h) / l));
+      mkdirSync(join(sortie, dossier), { recursive: true });
+      for (const f of readdirSync(brut).filter((n) => n.endsWith(".png"))) {
+        const cible = join(sortie, dossier, f);
+        await sharp(join(brut, f)).resize(l, h, { fit: "cover" }).flatten({ background: "#fff" }).png().toFile(cible);
+        console.log("✓", cible);
+      }
+    }
+  } else {
+    console.log("iPad : déposez les captures dans capture/input-ipad (01…, 02…, 03…, 05…, 06…)");
+  }
+  rmSync(travail, { recursive: true, force: true });
 }
-rmSync(travail, { recursive: true, force: true });

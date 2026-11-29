@@ -19,6 +19,8 @@ Tout est en **français** : code (noms de variables, fonctions, tables), interfa
   Hébergé sur Vercel (projet `factureplus`, équipe kareabdou-3392, racine `apps/web`) : déployé à chaque push
   sur `main`. Variables `NEXT_PUBLIC_SUPABASE_*` définies dans Vercel (type Config).
 - iOS se compile via EAS (`eas build -p ios`) : pas de build iOS local sous Windows.
+- App Store : FacturePlus publiée (id `6836078001`), https://apps.apple.com/app/id6836078001 ; badge sur le site
+  (`components/badge-app-store.tsx`, accueil et pages de connexion).
 
 ## Commandes
 

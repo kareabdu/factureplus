@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
+import { BadgeAppStore } from "@/components/badge-app-store";
 import { Icone, type NomIcone } from "@/components/icones";
 import { Chargement, Logo } from "@/components/ui";
 import { useSession } from "@/lib/espace";
@@ -47,7 +48,10 @@ export function CadrePublic({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-panneau-discret">Aussi disponible sur Android et iPhone.</p>
+        <div className="relative flex items-center gap-3">
+          <BadgeAppStore />
+          <span className="text-xs text-panneau-discret">Aussi sur iPhone et iPad.</span>
+        </div>
       </aside>
       <div className="flex flex-col items-center justify-center px-4 py-10 sm:py-16">
         <Logo className="mb-8 lg:hidden" />

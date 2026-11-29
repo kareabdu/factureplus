@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { BadgeAppStore } from "@/components/badge-app-store";
 import { Icone, type NomIcone } from "@/components/icones";
 import { Chargement, LienBouton } from "@/components/ui";
 import { useSession } from "@/lib/espace";
@@ -51,6 +52,10 @@ export default function Accueil() {
         <div className="mt-8 flex flex-wrap gap-3">
           <LienBouton href="/inscription">Créer un compte</LienBouton>
           <LienBouton href="/connexion" variante="secondaire">Se connecter</LienBouton>
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <BadgeAppStore />
+          <span className="text-sm text-muted">Sur iPhone et iPad. Aussi dans le navigateur de votre téléphone.</span>
         </div>
 
         <ul className="mt-12 grid gap-4 sm:grid-cols-3">

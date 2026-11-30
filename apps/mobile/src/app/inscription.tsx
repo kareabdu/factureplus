@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ConnexionSociale } from '@/components/connexion-sociale';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Bouton, Champ, Ecran, Lien } from '@/components/ui';
+import { BandeauPixelMeta, evenementMeta } from '@/lib/pixel-meta';
 import { supabase } from '@/lib/supabase';
 
 export default function Inscription() {
@@ -45,6 +46,7 @@ export default function Inscription() {
     setChargement(false);
     // En cas de succès, la navigation bascule d'elle-même (Stack.Protected)
     if (error) setErreur('Code invalide ou expiré.');
+    else evenementMeta('CompleteRegistration');
   }
 
   async function renvoyer() {
@@ -70,7 +72,8 @@ export default function Inscription() {
         <Bouton titre="Confirmer" onPress={confirmer} chargement={chargement} />
         <Lien titre="Renvoyer un code" onPress={renvoyer} />
         <Lien titre="Aller à la connexion" onPress={() => router.replace('/connexion')} />
-      </Ecran>
+        <BandeauPixelMeta />
+    </Ecran>
     );
   }
 
@@ -86,6 +89,7 @@ export default function Inscription() {
         autoComplete="new-password" textContentType="newPassword" aide="8 caractères minimum" />
       <Bouton titre="Créer mon compte" onPress={creerCompte} chargement={chargement} />
       <Lien titre="J'ai déjà un compte" onPress={() => router.back()} />
+      <BandeauPixelMeta />
     </Ecran>
   );
 }

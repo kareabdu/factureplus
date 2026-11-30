@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * Pixel Meta de la version navigateur (/app) : écrans de connexion et d'inscription seulement, après accord du
+ * visiteur. Même pixel et même clé d'accord que le site (apps/web/components/pixel-meta.tsx) : même origine,
+ * donc un accord donné sur le site vaut ici. Événements : PageView, CompleteRegistration.
+ */
+const PIXEL = process.env.EXPO_PUBLIC_META_PIXEL_ID?.trim() || '1727992672256096';
+const CLE = 'factureplus.consentement-meta';
+
+type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[][]; loaded?: boolean; version?: string; push?: unknown };
+type FenetreMeta = Window & { fbq?: Fbq; _fbq?: Fbq };
+const fenetre = () => (typeof window === 'undefined' ? null : (window as FenetreMeta));
+
+const lireAccord = (): 'oui' | 'non' | null => {
+  try { const v = localStorage.getItem(CLE); return v === 'oui' || v === 'non' ? v : null; } catch { return null; }
+};
+
+/** Code de base du pixel (équivalent du script officiel de Meta), chargé une seule fois. */
+function chargerPixel() {
+  const w = fenetre();
+  if (!w || w.fbq) return;
+  const fbq: Fbq = (...args: unknown[]) => { if (fbq.callMethod) fbq.callMethod(...args); else fbq.queue!.push(args); };
+  fbq.push = fbq; fbq.loaded = true; fbq.version = '2.0'; fbq.queue = [];
+  w.fbq = fbq; w._fbq = fbq;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://connect.facebook.net/en_US/fbevents.js';
+  document.head.appendChild(s);
+  fbq('init', PIXEL);
+}
+
+/** Événement standard Meta (sans effet sans accord). */
+export function evenementMeta(nom: 'CompleteRegistration' | 'Lead' | 'ViewContent') {
+  fenetre()?.fbq?.('track', nom);
+}
+
+/** Bandeau d'accord (bas de l'écran) et page vue, à placer dans les écrans publics. */
+export function BandeauPixelMeta() {
+  const theme = useTheme();
+  const [accord, setAccord] = useState<'oui' | 'non' | null | 'lecture'>('lecture');
+
+  useEffect(() => { setAccord(lireAccord()); }, []);
+  useEffect(() => {
+    if (accord !== 'oui') return;
+    chargerPixel();
+    fenetre()?.fbq?.('track', 'PageView');
+  }, [accord]);
+
+  if (accord !== null) return null;
+
+  const choisir = (v: 'oui' | 'non') => {
+    try { localStorage.setItem(CLE, v); } catch { /* stockage indisponible : la question reviendra */ }
+    setAccord(v);
+  };
+
+  return (
+    <View accessibilityRole="alert" style={[styles.bandeau, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+      <ThemedText type="small" themeColor="textSecondary">
+        Nous utilisons le pixel Meta pour mesurer l&apos;efficacité de nos publicités Facebook et Instagram.{' '}
+        <ThemedText type="small" style={{ color: theme.primary }} onPress={() => Linking.openURL('/confidentialite#publicite')}>En savoir plus</ThemedText>
+      </ThemedText>
+      <View style={styles.boutons}>
+        <Pressable onPress={() => choisir('non')} accessibilityRole="button" style={styles.bouton}>
+          <ThemedText type="smallBold">Refuser</ThemedText>
+        </Pressable>
+        <Pressable onPress={() => choisir('oui')} accessibilityRole="button" style={[styles.bouton, { backgroundColor: theme.primary }]}>
+          <ThemedText type="smallBold" style={{ color: '#fff' }}>Accepter</ThemedText>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // « fixed » : réservé au web (react-native-web), le bandeau reste en bas de la fenêtre pendant le défilement
+  bandeau: { position: 'fixed' as ViewStyle['position'], left: 12, right: 12, bottom: 12, maxWidth: 560, marginHorizontal: 'auto', zIndex: 50,
+    borderWidth: 1, borderRadius: 16, padding: Spacing.three, gap: Spacing.two, boxShadow: '0 8px 30px rgba(0,0,0,.15)' },
+  boutons: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },
+  bouton: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12 },
+});

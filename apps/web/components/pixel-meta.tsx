@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 
 /**
  * Pixel Meta (mesure des publicités Facebook / Instagram), sur les pages publiques seulement (accueil, connexion,
- * inscription), jamais dans l'espace de gestion. Chargé uniquement après accord du visiteur (bandeau), et seulement
- * si NEXT_PUBLIC_META_PIXEL_ID est défini (variable Vercel). Événements : PageView, CompleteRegistration.
+ * inscription), jamais dans l'espace de gestion. Chargé uniquement après accord du visiteur (bandeau).
+ * Pixel « FacturePlus » du compte publicitaire factureplus (identifiant public) ; NEXT_PUBLIC_META_PIXEL_ID le remplace.
+ * Événements : PageView, CompleteRegistration.
  */
-const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || null;
+const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || "1727992672256096";
 const CLE = "factureplus.consentement-meta";
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[][]; loaded?: boolean; version?: string; push?: unknown };

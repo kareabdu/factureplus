@@ -1,0 +1,71 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+
+/**
+ * Pixel Meta (mesure des publicités Facebook / Instagram), sur les pages publiques seulement (accueil, connexion,
+ * inscription), jamais dans l'espace de gestion. Chargé uniquement après accord du visiteur (bandeau), et seulement
+ * si NEXT_PUBLIC_META_PIXEL_ID est défini (variable Vercel). Événements : PageView, CompleteRegistration.
+ */
+const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || null;
+const CLE = "factureplus.consentement-meta";
+
+type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[][]; loaded?: boolean; version?: string; push?: unknown };
+declare global { interface Window { fbq?: Fbq; _fbq?: Fbq } }
+
+const lireAccord = (): "oui" | "non" | null => {
+  try { const v = localStorage.getItem(CLE); return v === "oui" || v === "non" ? v : null; } catch { return null; }
+};
+
+/** Code de base du pixel (équivalent du script officiel de Meta), chargé une seule fois. */
+function chargerPixel(id: string) {
+  if (window.fbq) return;
+  const fbq: Fbq = (...args: unknown[]) => { if (fbq.callMethod) fbq.callMethod(...args); else fbq.queue!.push(args); };
+  fbq.push = fbq; fbq.loaded = true; fbq.version = "2.0"; fbq.queue = [];
+  window.fbq = fbq; window._fbq = fbq;
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = "https://connect.facebook.net/en_US/fbevents.js";
+  document.head.appendChild(s);
+  fbq("init", id);
+}
+
+/** Événement standard Meta (sans effet si le pixel n'est pas chargé : pas d'accord ou pas d'identifiant). */
+export function evenementMeta(nom: "CompleteRegistration" | "Lead" | "ViewContent", params?: Record<string, unknown>) {
+  window.fbq?.("track", nom, params);
+}
+
+/** Bandeau d'accord et suivi des pages vues. */
+export function PixelMeta() {
+  const chemin = usePathname();
+  const [accord, setAccord] = useState<"oui" | "non" | null | "lecture">("lecture");
+
+  useEffect(() => { setAccord(lireAccord()); }, []);
+
+  useEffect(() => {
+    if (!PIXEL || accord !== "oui") return;
+    chargerPixel(PIXEL);
+    window.fbq?.("track", "PageView");
+  }, [accord, chemin]);
+
+  if (!PIXEL || accord !== null) return null;
+
+  const choisir = (v: "oui" | "non") => {
+    try { localStorage.setItem(CLE, v); } catch { /* stockage indisponible : la question reviendra */ }
+    setAccord(v);
+  };
+
+  return (
+    <div role="dialog" aria-label="Mesure des publicités" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-border bg-surface p-4 shadow-carte sm:inset-x-auto sm:right-4">
+      <p className="text-sm text-muted">
+        Nous utilisons le pixel Meta pour mesurer l&apos;efficacité de nos publicités Facebook et Instagram.{" "}
+        <a href="/confidentialite#publicite" className="text-primary hover:underline">En savoir plus</a>
+      </p>
+      <div className="mt-3 flex justify-end gap-2">
+        <button type="button" onClick={() => choisir("non")} className="rounded-xl px-3 py-2 text-sm font-medium hover:bg-surface-retrait">Refuser</button>
+        <button type="button" onClick={() => choisir("oui")} className="rounded-xl bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover">Accepter</button>
+      </div>
+    </div>
+  );
+}

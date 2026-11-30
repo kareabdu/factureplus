@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { BadgeAppStore } from "@/components/badge-app-store";
 import { Icone, type NomIcone } from "@/components/icones";
+import { PixelMeta } from "@/components/pixel-meta";
 import { Chargement, Logo } from "@/components/ui";
 import { useSession } from "@/lib/espace";
 
@@ -29,6 +30,7 @@ export function CadrePublic({ children }: { children: ReactNode }) {
 
   return (
     <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <PixelMeta />
       <aside className="relative hidden overflow-hidden bg-panneau p-10 text-panneau-texte lg:flex lg:flex-col">
         <div aria-hidden="true" className="pointer-events-none absolute -left-32 top-1/3 size-96 rounded-full bg-accent/20 blur-3xl" />
         <Logo inverse className="relative" />

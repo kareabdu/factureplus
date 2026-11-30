@@ -9,7 +9,7 @@ export default function Confidentialite() {
     <>
       <header>
         <h1>Politique de confidentialité</h1>
-        <p className="mt-1 text-sm text-muted">FacturePlus, édité par AppliKare (Sénégal). Mise à jour : 14 novembre 2026.</p>
+        <p className="mt-1 text-sm text-muted">FacturePlus, édité par AppliKare (Sénégal). Mise à jour : 30 novembre 2026.</p>
       </header>
 
       <section>
@@ -21,7 +21,8 @@ export default function Confidentialite() {
           <li>les données que vous saisissez : produits, stock, clients, fournisseurs, factures, achats, dépenses et photos de reçus ;</li>
           <li>vos paiements d&apos;abonnement : formule, montant, moyen de paiement (Wave ou Max It) et référence de la transaction.</li>
         </ul>
-        <p className="mt-2">Aucune donnée de localisation, aucun contact du téléphone sans votre action, aucun identifiant publicitaire n&apos;est collecté.
+        <p className="mt-2">Aucune donnée de localisation, aucun contact du téléphone sans votre action, aucun identifiant publicitaire n&apos;est collecté
+          par l&apos;application.
           L&apos;appareil photo sert uniquement à scanner des codes-barres et à photographier vos produits et reçus.</p>
       </section>
 
@@ -38,7 +39,8 @@ export default function Confidentialite() {
           <li>Supabase (hébergement de la base de données et des fichiers, Union européenne) ;</li>
           <li>Vercel (hébergement du site web) ;</li>
           <li>Unitech Pay, Wave et Orange Money (paiement de l&apos;abonnement) ;</li>
-          <li>Google et Apple, uniquement si vous choisissez de vous connecter avec eux.</li>
+          <li>Google et Apple, uniquement si vous choisissez de vous connecter avec eux ;</li>
+          <li>Meta (Facebook, Instagram), uniquement pour la mesure de nos publicités sur les pages publiques du site, si vous l&apos;acceptez.</li>
         </ul>
         <p className="mt-2">Elles peuvent aussi être communiquées si la loi l&apos;exige.</p>
       </section>
@@ -64,7 +66,12 @@ export default function Confidentialite() {
 
       <section>
         <h2>Cookies</h2>
-        <p>FacturePlus n&apos;utilise que le stockage technique nécessaire à votre session. Aucun cookie publicitaire ou de pistage.</p>
+        <p>L&apos;application et l&apos;espace de gestion n&apos;utilisent que le stockage technique nécessaire à votre session : aucun cookie publicitaire ou de pistage.</p>
+        <p className="mt-2" id="publicite"><strong>Mesure des publicités.</strong> Sur les pages publiques du site (accueil, connexion, inscription),
+          et seulement si vous l&apos;acceptez dans le bandeau prévu à cet effet, nous utilisons le pixel Meta pour savoir si une visite ou
+          une inscription vient de nos publicités Facebook ou Instagram. Meta reçoit alors les pages visitées et l&apos;événement
+          « inscription », jamais le contenu de votre compte ni vos données de gestion. Vous pouvez refuser sans aucune conséquence
+          sur le service ; pour changer d&apos;avis, effacez les données du site dans votre navigateur.</p>
       </section>
 
       <section>

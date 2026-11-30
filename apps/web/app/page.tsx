@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { BadgeAppStore } from "@/components/badge-app-store";
 import { Icone, type NomIcone } from "@/components/icones";
+import { PixelMeta } from "@/components/pixel-meta";
 import { Chargement, LienBouton } from "@/components/ui";
 import { useSession } from "@/lib/espace";
 
@@ -116,6 +117,7 @@ export default function Accueil() {
 
   return (
     <div className="flex flex-1 flex-col overflow-x-clip">
+      <PixelMeta />
       <header className="sticky top-0 z-20 border-b border-border/60 bg-background/80 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3">
           {/* Même image que le logo de l'écran de consentement Google (/logo.png), associée au nom */}

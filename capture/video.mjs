@@ -7,7 +7,7 @@
 // Rendu image par image dans Chrome sans interface (protocole DevTools), encodage H.264 + AAC dans Chrome
 // (WebCodecs) et assemblage MP4 par mp4-muxer : aucun outil externe (pas de ffmpeg).
 // Usage : node capture/video.mjs  →  capture/output/video/factureplus-lancement-{vertical,carre}.mp4
-//   FORMAT=carre (ou vertical) : un seul format ; SECONDES=3 : essai rapide sur le début.
+//   FORMAT=carre (ou vertical) : un seul format ; SECONDES=3 : essai rapide sur le début ; EFFETS=non : sans effets sonores.
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -86,6 +86,76 @@ async function decoder(chrome, fichiers) {
   return voix;
 }
 
+// --- Effets sonores, synthétisés (aucun fichier ni service externe), calés sur les animations ---
+const S = (d) => new Float32Array(Math.round(d * FREQ));
+let graine = 1;
+const bruit = () => ((graine = (graine * 16807) % 2147483647) / 2147483647) * 2 - 1;
+/** Souffle (whoosh) : bruit filtré passe-bande dont la fréquence monte, enveloppe en cloche. */
+function souffle(d = 0.55, f0 = 350, f1 = 2800) {
+  const o = S(d); let b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+  for (let i = 0; i < o.length; i++) {
+    const u = i / o.length, f = f0 * Math.pow(f1 / f0, u), w = (2 * Math.PI * f) / FREQ, q = 1.4;
+    const al = Math.sin(w) / (2 * q), c = Math.cos(w), n = bruit();
+    const y = ((al) * n - al * b2 - (-2 * c) * a1 - (1 - al) * a2) / (1 + al);
+    b2 = b1; b1 = n; a2 = a1; a1 = y;
+    o[i] = y * Math.pow(Math.sin(Math.PI * u), 1.6) * 1.6;
+  }
+  return o;
+}
+/** « Pop » : sinus bref dont la hauteur chute. */
+function pop(f = 900, d = 0.14) {
+  const o = S(d); let ph = 0;
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ; ph += (2 * Math.PI * f * (1 - 0.45 * (t / d))) / FREQ;
+    o[i] = Math.sin(ph) * Math.exp(-t * 28) * Math.min(1, t * 2000);
+  }
+  return o;
+}
+/** Carillon : notes sinusoïdales (avec harmonique) qui s'éteignent. */
+function carillon(notes, ecart = 0.11, d = 0.9) {
+  const o = S(ecart * notes.length + d);
+  notes.forEach((f, k) => {
+    const i0 = Math.round(k * ecart * FREQ);
+    for (let i = 0; i < d * FREQ && i0 + i < o.length; i++) {
+      const t = i / FREQ, env = Math.exp(-t * 5) * Math.min(1, t * 800);
+      o[i0 + i] += (Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(4 * Math.PI * f * t)) * env * 0.5;
+    }
+  });
+  return o;
+}
+/** Envoi (message parti) : glissando montant bref. */
+function envoi(d = 0.28) {
+  const o = S(d); let ph = 0;
+  for (let i = 0; i < o.length; i++) {
+    const u = i / o.length; ph += (2 * Math.PI * (500 + 1400 * u * u)) / FREQ;
+    o[i] = Math.sin(ph) * Math.sin(Math.PI * u) * 0.8;
+  }
+  return o;
+}
+/** Impact grave (apparition du logo) : basse qui descend + attaque de bruit. */
+function impact(d = 0.7) {
+  const o = S(d); let ph = 0;
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ; ph += (2 * Math.PI * (95 - 45 * (t / d))) / FREQ;
+    o[i] = Math.sin(ph) * Math.exp(-t * 6) + bruit() * Math.exp(-t * 60) * 0.35;
+  }
+  return o;
+}
+/** Liste [début (s), son, gain] d'après le minutage des scènes (mêmes instants que les pistes d'animation). */
+function effets(temps) {
+  const [s1, s2, s3, s4, s5, s6] = temps.map(({ T, D }) => ({ T, F: T + D }));
+  const DO = 523.25, MI = 659.25, SOL = 783.99;
+  return [
+    [0.25, impact(), 0.55], [0.75, carillon([SOL, DO * 2]), 0.22], [0.8, souffle(0.5), 0.18],
+    [s2.T, souffle(), 0.22], [s2.T + 0.85, souffle(0.6, 250, 1800), 0.2], [s2.T + 1.65, pop(700), 0.25],
+    [s3.T, souffle(), 0.22], [s3.T + 0.9, pop(950), 0.28], [s3.T + 1.65, envoi(), 0.22],
+    [s4.T, souffle(), 0.22], [s4.T + 1.45, carillon([1318.5, 1760], 0.12, 0.7), 0.24], [s4.T + 1.9, pop(850), 0.25],
+    [s5.T, souffle(), 0.22], ...[1, 2, 3, 4, 5].map((n) => [s5.T + 1.7 + n * 0.22, pop(600 + n * 90, 0.1), 0.2]),
+    [s6.T + 0.1, impact(), 0.55], [s6.T + 0.6, souffle(0.5), 0.16], [s6.T + 1.25, pop(800), 0.25],
+    [s6.T + 2.05, carillon([DO * 2, MI * 2, SOL * 2, DO * 4], 0.08, 1.2), 0.2],
+  ];
+}
+
 /** Début et durée de chaque scène d'après la longueur de sa phrase ; piste audio mixée (WAV mono). */
 function minuter(voix) {
   let t = 0;
@@ -97,8 +167,15 @@ function minuter(voix) {
     return r;
   });
   const total = t;
-  const pcm = new Int16Array(Math.ceil(total * FREQ));
-  temps.forEach(({ voixA }, i) => pcm.set(voix[i].subarray(0, pcm.length - Math.round(voixA * FREQ)), Math.round(voixA * FREQ)));
+  // Mixage en flottant : voix + effets sonores, puis limiteur doux (tanh) contre la saturation
+  const mix = new Float32Array(Math.ceil(total * FREQ));
+  const poser = (debut, son, gain = 1) => {
+    const i0 = Math.round(debut * FREQ);
+    for (let i = 0; i < son.length && i0 + i < mix.length; i++) if (i0 + i >= 0) mix[i0 + i] += son[i] * gain;
+  };
+  temps.forEach(({ voixA }, i) => poser(voixA, Float32Array.from(voix[i], (v) => v / 32768)));
+  if (process.env.EFFETS !== "non") for (const [debut, son, gain] of effets(temps)) poser(debut, son, gain);
+  const pcm = Int16Array.from(mix, (v) => Math.round(Math.tanh(v * 1.1) * 32000));
   const entete = Buffer.alloc(44);
   entete.write("RIFF", 0); entete.writeUInt32LE(36 + pcm.byteLength, 4); entete.write("WAVEfmt ", 8);
   entete.writeUInt32LE(16, 16); entete.writeUInt16LE(1, 20); entete.writeUInt16LE(1, 22); entete.writeUInt32LE(FREQ, 24);

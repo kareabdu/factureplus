@@ -2,7 +2,8 @@
 //   • vertical  1080 × 1920  stories, Reels, TikTok, statut WhatsApp
 //   • carre     1080 × 1080  publications Facebook / Instagram
 // Les scènes reprennent les captures et retouches des visuels App Store (generer.mjs).
-// Voix : synthèse vocale de Windows (Microsoft Hortense, fr-FR) ; chaque scène dure le temps de sa phrase.
+// Voix : enregistrements de capture/voix (1.mp3 … 6.mp3) s'il y en a, sinon synthèse vocale de Windows (Hortense, fr-FR) ;
+// chaque scène dure le temps de sa phrase.
 // Rendu image par image dans Chrome sans interface (protocole DevTools), encodage H.264 + AAC dans Chrome
 // (WebCodecs) et assemblage MP4 par mp4-muxer : aucun outil externe (pas de ffmpeg).
 // Usage : node capture/video.mjs  →  capture/output/video/factureplus-lancement-{vertical,carre}.mp4
@@ -53,6 +54,36 @@ $s.Dispose()`;
     const donnees = b.subarray(i + 8, i + 8 + b.readUInt32LE(i + 4));
     return new Int16Array(donnees.buffer.slice(donnees.byteOffset, donnees.byteOffset + donnees.length));
   });
+}
+
+/**
+ * Voix enregistrées ou générées ailleurs (ElevenLabs…) : capture/voix/1.mp3 … 6.mp3 (ou .wav / .m4a), une par scène.
+ * Décodées par Chrome en 48 kHz mono 16 bits ; sinon, synthèse vocale de Windows.
+ */
+const DOSSIER_VOIX = join(ici, "voix");
+const enregistrements = () => {
+  const f = SCENES.map((_, i) => ["mp3", "wav", "m4a"].map((x) => join(DOSSIER_VOIX, `${i + 1}.${x}`)).find(existsSync));
+  return f.every(Boolean) ? f : null;
+};
+async function decoder(chrome, fichiers) {
+  writeFileSync(join(travail, "decodeur.html"), `<!doctype html><script>
+    window.decoder = async (url) => {
+      const ctx = new OfflineAudioContext(1, 1, ${FREQ});
+      const audio = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+      const n = audio.length, pcm = new Int16Array(n), canaux = [...Array(audio.numberOfChannels)].map((_, c) => audio.getChannelData(c));
+      for (let i = 0; i < n; i++) pcm[i] = Math.max(-32768, Math.min(32767, Math.round(canaux.reduce((s, c) => s + c[i], 0) / canaux.length * 32767)));
+      let s = ""; const b = new Uint8Array(pcm.buffer);
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+      return btoa(s);
+    };</script>`);
+  const o = await chrome.onglet(pathToFileURL(join(travail, "decodeur.html")).href, 100, 100);
+  const voix = [];
+  for (const f of fichiers) {
+    const b = Buffer.from(await o.evaluer(`decoder(${JSON.stringify(pathToFileURL(f).href)})`), "base64");
+    voix.push(new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)));
+  }
+  await o.fermer();
+  return voix;
 }
 
 /** Début et durée de chaque scène d'après la longueur de sa phrase ; piste audio mixée (WAV mono). */
@@ -334,11 +365,13 @@ mkdirSync(travail, { recursive: true });
 mkdirSync(sortie, { recursive: true });
 copyFileSync(join(dirname(createRequire(import.meta.url).resolve("mp4-muxer")), "mp4-muxer.js"), join(travail, "mp4-muxer.js"));
 
-const { temps, total: DUREE } = minuter(synthetiser());
-console.log("Scènes :", temps.map(({ T, D }) => `${T.toFixed(1)} s (+${D.toFixed(1)})`).join(", "), `→ ${DUREE.toFixed(1)} s`);
 const formats = process.env.FORMAT ? [process.env.FORMAT] : Object.keys(FORMATS);
 const chrome = await ouvrirChrome();
 try {
+  const fichiersVoix = enregistrements();
+  console.log("Voix :", fichiersVoix ? "enregistrements de capture/voix" : VOIX);
+  const { temps, total: DUREE } = minuter(fichiersVoix ? await decoder(chrome, fichiersVoix) : synthetiser());
+  console.log("Scènes :", temps.map(({ T, D }) => `${T.toFixed(1)} s (+${D.toFixed(1)})`).join(", "), `→ ${DUREE.toFixed(1)} s`);
   for (const nom of formats) {
     const F = FORMATS[nom];
     writeFileSync(join(travail, `${nom}.html`), page(F, temps));

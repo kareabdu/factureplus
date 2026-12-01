@@ -7,18 +7,25 @@
 // factures / proformas / BL avec lignes et règlements, dépenses, historique des paiements.
 //
 //   node scripts/import-base44.mjs --essai          contrôle sans rien écrire
+//   … --seulement email1,email2   ces comptes seulement ; … --dossier exports/base44/autre   exports plus récents
 //   SUPABASE_SERVICE_ROLE_KEY=… node scripts/import-base44.mjs
 //
 // Reprise possible : les entreprises déjà importées (exports/base44/import-etat.json) sont sautées.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
 const { createClient } = require("@supabase/supabase-js");
 
-const DOSSIER = new URL("../exports/base44/", import.meta.url);
-const FICHIER_ETAT = new URL("import-etat.json", DOSSIER);
+// --dossier <chemin> : exports à lire (par défaut exports/base44/) ; l'état d'import reste dans exports/base44/
+const indexDossier = process.argv.indexOf("--dossier");
+const DOSSIER = indexDossier >= 0
+  ? pathToFileURL(resolve(process.argv[indexDossier + 1]) + sep)
+  : new URL("../exports/base44/", import.meta.url);
+const FICHIER_ETAT = new URL("../exports/base44/import-etat.json", import.meta.url);
 const ESSAI = process.argv.includes("--essai");
 // --seulement email1,email2 : limite l'import à ces comptes (test sur une entreprise)
 const indexSeulement = process.argv.indexOf("--seulement");

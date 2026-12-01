@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { BoutonGoogle } from "@/components/bouton-google";
-import { evenementMeta } from "@/components/pixel-meta";
 import { Alerte, Bouton, Champ } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 
@@ -47,7 +46,6 @@ export default function Inscription() {
     setChargement(false);
     // En cas de succès, la session ouvre l'espace (redirection du cadre public)
     if (error) setErreur("Code invalide ou expiré.");
-    else evenementMeta("CompleteRegistration");
   }
 
   async function renvoyer() {

@@ -17,6 +17,7 @@ import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { vibrerSucces } from '@/lib/confirmer';
 import { useEquipe, useSession } from '@/lib/espace';
+import { signalerAbonnementsMeta } from '@/lib/pixel-meta';
 import { supabase } from '@/lib/supabase';
 
 /** Logos des moyens de paiement (repris de l'ancienne application) */
@@ -46,6 +47,8 @@ export default function Abonnement() {
   const [chargement, setChargement] = useState(false);
   const { donnees: paiements, recharger } = useDonnees(() => listerMesPaiements(supabase, userId!), [userId]);
   const enCours = paiementEnCours(paiements ?? []);
+  // Pixel Meta (version navigateur seulement) : abonnement payé
+  useEffect(() => { if (paiements) signalerAbonnementsMeta(paiements); }, [paiements]);
   const verification = useRef(false);
 
   // Vérifie auprès d'Unitech Pay (filet de secours du webhook) puis recharge l'état

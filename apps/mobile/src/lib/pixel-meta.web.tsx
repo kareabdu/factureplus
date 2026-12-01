@@ -1,3 +1,4 @@
+import { paiementsASignaler, type PaiementAbonnement } from '@factureplus/core';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -8,7 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 /**
  * Pixel Meta de la version navigateur (/app) : écrans de connexion et d'inscription seulement, après accord du
  * visiteur. Même pixel et même clé d'accord que le site (apps/web/components/pixel-meta.tsx) : même origine,
- * donc un accord donné sur le site vaut ici. Événements : PageView, CompleteRegistration.
+ * donc un accord donné sur le site vaut ici. Événements : PageView (connexion, inscription), Subscribe (abonnement payé).
  */
 const PIXEL = process.env.EXPO_PUBLIC_META_PIXEL_ID?.trim() || '1727992672256096';
 const CLE = 'factureplus.consentement-meta';
@@ -35,9 +36,23 @@ function chargerPixel() {
   fbq('init', PIXEL);
 }
 
-/** Événement standard Meta (sans effet sans accord). */
-export function evenementMeta(nom: 'CompleteRegistration' | 'Lead' | 'ViewContent') {
-  fenetre()?.fbq?.('track', nom);
+const CLE_SIGNALES = 'factureplus.meta-abonnements';
+
+/**
+ * Événement Subscribe pour chaque paiement d'abonnement confirmé (montant en FCFA), une seule fois par paiement
+ * (mémorisé sur l'appareil ; l'identifiant du paiement sert aussi d'eventID à Meta pour écarter les doublons).
+ * Sans accord du visiteur, rien n'est chargé ni envoyé.
+ */
+export function signalerAbonnementsMeta(paiements: PaiementAbonnement[]) {
+  if (lireAccord() !== 'oui') return;
+  let deja: string[] = [];
+  try { deja = JSON.parse(localStorage.getItem(CLE_SIGNALES) ?? '[]'); } catch { /* liste illisible : repartir de zéro */ }
+  const nouveaux = paiementsASignaler(paiements, new Set(deja));
+  if (!nouveaux.length) return;
+  chargerPixel();
+  for (const p of nouveaux)
+    fenetre()?.fbq?.('track', 'Subscribe', { value: p.montant, currency: 'XOF', predicted_ltv: p.montant, content_name: p.plan }, { eventID: p.id });
+  try { localStorage.setItem(CLE_SIGNALES, JSON.stringify([...deja, ...nouveaux.map((p) => p.id)].slice(-50))); } catch { /* stockage indisponible */ }
 }
 
 /** Bandeau d'accord (bas de l'écran) et page vue, à placer dans les écrans publics. */

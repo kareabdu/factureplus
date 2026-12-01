@@ -9,6 +9,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
+import { signalerAbonnementsMeta } from "@/components/pixel-meta";
 import { Alerte, Badge, Bouton, Carte, Chargement, EnTetePage, Info, Tableau } from "@/components/ui";
 import { useDonnees, useEquipe, useSession } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
@@ -35,6 +36,8 @@ function Abonnement() {
   const [chargement, setChargement] = useState(false);
   const { donnees: paiements, recharger } = useDonnees(() => listerMesPaiements(supabase, userId!), [userId]);
   const enCours = paiementEnCours(paiements ?? []);
+  // Pixel Meta : abonnement payé (une fois par paiement, si le visiteur a accepté la mesure)
+  useEffect(() => { if (paiements) signalerAbonnementsMeta(paiements); }, [paiements]);
   const verification = useRef(false);
 
   const verifier = useCallback(async (silencieux = true) => {

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ConnexionSociale } from '@/components/connexion-sociale';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Bouton, Champ, Ecran, Lien } from '@/components/ui';
-import { BandeauPixelMeta, evenementMeta } from '@/lib/pixel-meta';
+import { BandeauPixelMeta } from '@/lib/pixel-meta';
 import { supabase } from '@/lib/supabase';
 
 export default function Inscription() {
@@ -46,7 +46,6 @@ export default function Inscription() {
     setChargement(false);
     // En cas de succès, la navigation bascule d'elle-même (Stack.Protected)
     if (error) setErreur('Code invalide ou expiré.');
-    else evenementMeta('CompleteRegistration');
   }
 
   async function renvoyer() {

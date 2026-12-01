@@ -168,3 +168,17 @@ test("erreur d'abonnement expiré : message neutre, sans invitation à payer", (
   assert.equal(m, "Votre accès a expiré : vos données sont en lecture seule.");
   assert.doesNotMatch(m, /abonn/i);
 });
+
+test("pixel Meta : seuls les abonnements payés récemment et pas encore signalés", async () => {
+  const { paiementsASignaler } = await import("../src/regles-abonnement.ts");
+  const maintenant = new Date("2026-12-01T12:00:00Z");
+  const p = (id: string, statut: "paye" | "en_attente", payeLe: string) =>
+    ({ id, plan: "mensuel" as const, montant: 2900, moyen: "wave" as const, statut, reference: null, created_at: payeLe, paye_le: statut === "paye" ? payeLe : null });
+  const liste = [
+    p("a", "paye", "2026-12-01T10:00:00Z"),
+    p("b", "en_attente", "2026-12-01T10:00:00Z"),
+    p("c", "paye", "2026-11-20T10:00:00Z"),
+    p("d", "paye", "2026-11-30T10:00:00Z"),
+  ];
+  assert.deepEqual(paiementsASignaler(liste, new Set(["d"]), maintenant).map((x) => x.id), ["a"]);
+});

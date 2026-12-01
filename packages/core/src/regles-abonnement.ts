@@ -1,3 +1,4 @@
+import type { PaiementAbonnement } from "./abonnement";
 import type { Profil } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -106,4 +107,13 @@ export function liensOuverturePaiement(
     ? [liens.maxit, liens.om, liens.orangemoney, reponse.url_paiement]
     : [reponse.url_paiement, liens.wave];
   return [...new Set(ordre.filter((u): u is string => typeof u === "string" && u.trim() !== ""))];
+}
+
+/**
+ * Paiements d'abonnement à signaler au pixel Meta (événement Subscribe) : confirmés depuis moins de 3 jours et pas
+ * encore signalés sur cet appareil (identifiants déjà envoyés dans `deja`).
+ */
+export function paiementsASignaler(paiements: PaiementAbonnement[], deja: ReadonlySet<string>, maintenant = new Date()): PaiementAbonnement[] {
+  return paiements.filter((p) => p.statut === "paye" && !deja.has(p.id)
+    && maintenant.getTime() - new Date(p.paye_le ?? p.created_at).getTime() < 3 * 86_400_000);
 }

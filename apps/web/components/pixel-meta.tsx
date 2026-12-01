@@ -1,5 +1,6 @@
 "use client";
 
+import { paiementsASignaler, type PaiementAbonnement } from "@factureplus/core";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -7,7 +8,7 @@ import { useEffect, useState } from "react";
  * Pixel Meta (mesure des publicités Facebook / Instagram), sur les pages publiques seulement (accueil, connexion,
  * inscription), jamais dans l'espace de gestion. Chargé uniquement après accord du visiteur (bandeau).
  * Pixel « FacturePlus » du compte publicitaire factureplus (identifiant public) ; NEXT_PUBLIC_META_PIXEL_ID le remplace.
- * Événements : PageView, CompleteRegistration.
+ * Événements : PageView (pages publiques), Subscribe (paiement d'abonnement confirmé, page Abonnement).
  */
 const PIXEL = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || "1727992672256096";
 const CLE = "factureplus.consentement-meta";
@@ -32,9 +33,23 @@ function chargerPixel(id: string) {
   fbq("init", id);
 }
 
-/** Événement standard Meta (sans effet si le pixel n'est pas chargé : pas d'accord ou pas d'identifiant). */
-export function evenementMeta(nom: "CompleteRegistration" | "Lead" | "ViewContent", params?: Record<string, unknown>) {
-  window.fbq?.("track", nom, params);
+const CLE_SIGNALES = "factureplus.meta-abonnements";
+
+/**
+ * Événement Subscribe pour chaque paiement d'abonnement confirmé (montant en FCFA), une seule fois par paiement
+ * (mémorisé sur l'appareil ; l'identifiant du paiement sert aussi d'eventID à Meta pour écarter les doublons).
+ * Sans accord du visiteur, rien n'est chargé ni envoyé.
+ */
+export function signalerAbonnementsMeta(paiements: PaiementAbonnement[]) {
+  if (!PIXEL || lireAccord() !== "oui") return;
+  let deja: string[] = [];
+  try { deja = JSON.parse(localStorage.getItem(CLE_SIGNALES) ?? "[]"); } catch { /* liste illisible : repartir de zéro */ }
+  const nouveaux = paiementsASignaler(paiements, new Set(deja));
+  if (!nouveaux.length) return;
+  chargerPixel(PIXEL);
+  for (const p of nouveaux)
+    window.fbq?.("track", "Subscribe", { value: p.montant, currency: "XOF", predicted_ltv: p.montant, content_name: p.plan }, { eventID: p.id });
+  try { localStorage.setItem(CLE_SIGNALES, JSON.stringify([...deja, ...nouveaux.map((p) => p.id)].slice(-50))); } catch { /* stockage indisponible */ }
 }
 
 /** Bandeau d'accord et suivi des pages vues. */

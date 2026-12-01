@@ -1,7 +1,7 @@
 // Rattrapage des produits créés dans l'ancienne application (base44) depuis l'import, pour les seules entreprises
 // abonnées : celles qui ont au moins un paiement « paid » dans SubscriptionPayment_export.csv.
 //
-// Entrée : un dossier contenant Product_export.csv et SubscriptionPayment_export.csv (export base44 récent).
+// Entrée : un dossier contenant Product_export.csv, SubscriptionPayment_export.csv et, si présent, Category_export.csv.
 //   node scripts/import-base44-produits.mjs <dossier>
 // Sortie dans <dossier> : produits-traitement.sql (bloc SQL, remplacer __DONNEES__ par le contenu d'un lot JSON,
 // apostrophes doublées) et produits-NN.json (lots de 250 produits). À exécuter sur la base, sans clé de service.
@@ -10,9 +10,10 @@
 //   jamais importées (aucun compte FacturePlus) sont signalées et ignorées.
 // - Produit retenu s'il a été créé après l'import de son entreprise ; côté base, ignoré s'il existe déjà
 //   (même date de création, ou même nom : recréé à la main dans FacturePlus).
-// - Référence ou code-barres déjà pris dans l'entreprise : laissé vide. Catégorie : aucune (non exportée).
+// - Référence ou code-barres déjà pris dans l'entreprise : laissé vide.
+// - Catégorie (si Category_export.csv est fourni) : retrouvée par son nom dans l'entreprise, créée si besoin.
 // - Quantité : entrée de stock « Stock initial (ancienne application) » par prive.mouvementer.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [dossier] = process.argv.slice(2);
@@ -54,6 +55,8 @@ const horodatage = (v) => new Date(v.endsWith("Z") || /[+-]\d\d:\d\d$/.test(v) ?
 
 const produits = lireCsv(join(dossier, "Product_export.csv"));
 const paiements = lireCsv(join(dossier, "SubscriptionPayment_export.csv"));
+const fichierCategories = join(dossier, "Category_export.csv");
+const categories = new Map((existsSync(fichierCategories) ? lireCsv(fichierCategories) : []).map((c) => [c.id, texte(c.name, 100)]));
 const etat = JSON.parse(readFileSync(new URL("../exports/base44/import-etat.json", import.meta.url), "utf8")).faites;
 
 const abonnees = new Set(paiements.filter((p) => p.status === "paid").map((p) => p.team_id || p.user_id));
@@ -68,16 +71,16 @@ for (const p of produits) {
   if (!nom) continue;
   const quantite = nombre(p.quantity) >= QUANTITE_MAX ? 0 : Math.max(0, Math.round(nombre(p.quantity) * 1000) / 1000);
   const seuil = nombre(p.reorder_level) >= QUANTITE_MAX ? 0 : Math.max(0, nombre(p.reorder_level));
-  // [équipe, nom, référence, code-barres, description, unité, prix vente, prix achat, seuil, quantité, image, création]
+  // [équipe, nom, référence, code-barres, description, unité, prix vente, prix achat, seuil, quantité, image, création, catégorie]
   lots.push([e.equipe_id, nom, texte(p.sku, 60), texte(p.barcode, 64), texte(p.description, 2000), texte(p.unit, 20) ?? "Pcs",
-    entier(p.unit_price), entier(p.cost_price), seuil, quantite, texte(p.image_url, 2000), horodatage(p.created_date)]);
+    entier(p.unit_price), entier(p.cost_price), seuil, quantite, texte(p.image_url, 2000), horodatage(p.created_date), categories.get(p.category_id) ?? null]);
   parEntreprise.set(e.email, (parEntreprise.get(e.email) ?? 0) + 1);
 }
 
 const traitement = `-- Rattrapage des produits base44 (les données du lot sont insérées dans le jsonb ci-dessous)
 do $$
 declare
-  p jsonb; v_id uuid; v_ref text; v_code text;
+  p jsonb; v_id uuid; v_ref text; v_code text; v_cat uuid;
   v_ajoutes int := 0; v_existants int := 0; v_stock int := 0;
 begin
   for p in select * from jsonb_array_elements('__DONNEES__'::jsonb) loop
@@ -89,10 +92,18 @@ begin
     v_ref := p->>2; v_code := p->>3;
     if v_ref is not null and exists (select 1 from public.produits where equipe_id = (p->>0)::uuid and lower(reference) = lower(v_ref)) then v_ref := null; end if;
     if v_code is not null and exists (select 1 from public.produits where equipe_id = (p->>0)::uuid and code_barres = v_code) then v_code := null; end if;
+    -- Catégorie : même nom dans l'entreprise, sinon créée
+    v_cat := null;
+    if p->>12 is not null then
+      select id into v_cat from public.categories where equipe_id = (p->>0)::uuid and lower(trim(nom)) = lower(trim(p->>12)) limit 1;
+      if v_cat is null then
+        insert into public.categories (equipe_id, nom) values ((p->>0)::uuid, trim(p->>12)) returning id into v_cat;
+      end if;
+    end if;
     insert into public.produits (equipe_id, nom, reference, code_barres, description, unite, prix_vente, prix_achat,
-      seuil_alerte, image_url, created_at)
+      seuil_alerte, image_url, created_at, categorie_id)
     values ((p->>0)::uuid, p->>1, v_ref, v_code, p->>4, p->>5, (p->>6)::bigint, (p->>7)::bigint, (p->>8)::numeric,
-      p->>10, (p->>11)::timestamptz)
+      p->>10, (p->>11)::timestamptz, v_cat)
     returning id into v_id;
     v_ajoutes := v_ajoutes + 1;
     if (p->>9)::numeric > 0 then

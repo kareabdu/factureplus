@@ -1,13 +1,14 @@
 // Rattrapage des produits créés dans l'ancienne application (base44) depuis l'import, pour les seules entreprises
-// abonnées : celles qui ont au moins un paiement « paid » dans SubscriptionPayment_export.csv.
+// abonnées : celles dont un utilisateur a au moins un paiement « paid » dans SubscriptionPayment_export.csv.
 //
 // Entrée : un dossier contenant Product_export.csv, SubscriptionPayment_export.csv et, si présent, Category_export.csv.
 //   node scripts/import-base44-produits.mjs <dossier>
 // Sortie dans <dossier> : produits-traitement.sql (bloc SQL, remplacer __DONNEES__ par le contenu d'un lot JSON,
 // apostrophes doublées) et produits-NN.json (lots de 250 produits). À exécuter sur la base, sans clé de service.
 //
-// - Entreprise : team_id (ou, à défaut, l'auteur), retrouvée dans exports/base44/import-etat.json ; les entreprises
-//   jamais importées (aucun compte FacturePlus) sont signalées et ignorées.
+// - Entreprise : team_id du paiement, sinon user_id, sinon e-mail de l'utilisateur, retrouvé dans
+//   exports/base44/import-etat.json ; un utilisateur payant sans entreprise importée est signalé (avec son e-mail)
+//   et ses produits ignorés : s'il a un compte FacturePlus, l'ajouter à import-etat.json (equipe_id, email, le).
 // - Produit retenu s'il a été créé après l'import de son entreprise ; côté base, ignoré s'il existe déjà
 //   (même date de création, ou même nom : recréé à la main dans FacturePlus).
 // - Référence ou code-barres déjà pris dans l'entreprise : laissé vide.
@@ -59,13 +60,20 @@ const fichierCategories = join(dossier, "Category_export.csv");
 const categories = new Map((existsSync(fichierCategories) ? lireCsv(fichierCategories) : []).map((c) => [c.id, texte(c.name, 100)]));
 const etat = JSON.parse(readFileSync(new URL("../exports/base44/import-etat.json", import.meta.url), "utf8")).faites;
 
-const abonnees = new Set(paiements.filter((p) => p.status === "paid").map((p) => p.team_id || p.user_id));
-const lots = [], ignorees = new Map(), parEntreprise = new Map();
+// Entreprise abonnée : clé import-etat retrouvée par team_id, user_id ou e-mail d'un paiement « paid »
+const parEmail = new Map(Object.entries(etat).map(([cle, e]) => [e.email.toLowerCase(), cle]));
+const versCle = new Map(), sansEntreprise = new Map();
+for (const p of paiements.filter((x) => x.status === "paid")) {
+  const cle = [p.team_id, p.user_id].find((id) => id && etat[id]) ?? parEmail.get(p.user_email.toLowerCase());
+  if (cle) for (const id of [cle, p.team_id, p.user_id]) { if (id) versCle.set(id, cle); }
+  else sansEntreprise.set(p.user_email.toLowerCase(), p.team_id || p.user_id);
+}
+const lots = [], parEntreprise = new Map();
 for (const p of produits) {
   const team = p.team_id || p.created_by_id;
-  if (!abonnees.has(team) || p.is_sample === "true") continue;
-  const e = etat[team];
-  if (!e) { ignorees.set(team, (ignorees.get(team) ?? 0) + 1); continue; }
+  const cle = versCle.get(team) ?? versCle.get(p.created_by_id);
+  if (!cle || p.is_sample === "true") continue;
+  const e = etat[cle];
   if (new Date(horodatage(p.created_date)) <= new Date(e.le)) continue;
   const nom = texte(p.name, 200);
   if (!nom) continue;
@@ -122,4 +130,4 @@ for (let i = 0; i < lots.length; i += TAILLE)
 
 console.log(`${lots.length} produit(s) à importer, ${n} lot(s)`);
 for (const [email, k] of parEntreprise) console.log(`  ${email} : ${k}`);
-for (const [team, k] of ignorees) console.log(`  ignorée (entreprise jamais importée) ${team} : ${k} produit(s)`);
+for (const [email, id] of sansEntreprise) console.log(`  abonné sans entreprise importée (produits ignorés) : ${email} (${id})`);

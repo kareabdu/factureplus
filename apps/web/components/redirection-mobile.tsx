@@ -9,7 +9,7 @@ export const CLE_VERSION_SITE = "factureplus.version";
  * Adresse de l'application (version navigateur de l'app mobile, /app) correspondant à une page du site.
  * null : page à laisser telle quelle (pages publiques, liens de PDF, réinitialisation du mot de passe…).
  */
-export function adresseApplication(chemin: string, recherche: URLSearchParams): string | null {
+export function adresseApplication(chemin: string, recherche: URLSearchParams, connecte = false): string | null {
   const id = recherche.get("id");
   const avecId = (avec: string, sans: string) => (id ? `${avec}/${encodeURIComponent(id)}` : sans);
   const q = recherche.toString();
@@ -37,15 +37,28 @@ export function adresseApplication(chemin: string, recherche: URLSearchParams): 
     "/admin": () => "/app/admin",
     "/plus": () => "/app/plus",
   };
+  // Accueil : le compte connecté va dans l'application ; un nouveau visiteur voit la présentation et les tarifs
+  if (chemin === "/") return connecte ? "/app/" : null;
   // Mon compte : la réinitialisation du mot de passe reste sur le site (lien reçu par e-mail)
   if (chemin === "/compte") return recherche.get("reinitialisation") ? null : "/app/compte";
   const cible = correspondances[chemin.replace(/\/+$/, "") || "/"];
   return cible ? cible() : null;
 }
 
+/** Session Supabase enregistrée dans le navigateur (même stockage pour le site et /app) */
+function sessionEnregistree(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const cle = localStorage.key(i);
+      if (cle && /^sb-.+-auth-token$/.test(cle) && localStorage.getItem(cle)?.includes("refresh_token")) return true;
+    }
+  } catch { /* stockage indisponible */ }
+  return false;
+}
+
 /**
  * Sur téléphone, le site ouvre l'application (même présentation que l'app mobile), sauf si l'utilisateur
- * a choisi la version ordinateur. Ordinateur et tablette : site inchangé.
+ * a choisi la version ordinateur ; l'accueil seulement pour un compte connecté. Ordinateur et tablette : site inchangé.
  */
 export function RedirectionMobile() {
   useEffect(() => {
@@ -55,7 +68,7 @@ export function RedirectionMobile() {
     const telephone = window.matchMedia("(max-width: 767px) and (pointer: coarse)").matches;
     // Jetons de session dans l'adresse (lien reçu par e-mail) : le site les traite d'abord
     if (!telephone || window.location.hash.includes("access_token")) return;
-    const cible = adresseApplication(window.location.pathname, new URLSearchParams(window.location.search));
+    const cible = adresseApplication(window.location.pathname, new URLSearchParams(window.location.search), sessionEnregistree());
     if (cible) window.location.replace(cible);
   }, []);
   return null;

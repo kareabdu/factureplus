@@ -182,3 +182,17 @@ test("pixel Meta : seuls les abonnements payés récemment et pas encore signal�
   ];
   assert.deepEqual(paiementsASignaler(liste, new Set(["d"]), maintenant).map((x) => x.id), ["a"]);
 });
+
+test("pixel Meta : visiteurs venus d'une publicité seulement, pendant 28 jours", async () => {
+  const { analyserVisitePub, visitePubValide, valeurFbc } = await import("../src/visite-pub.ts");
+  const t = Date.parse("2026-12-03T10:00:00Z");
+  assert.equal(analyserVisitePub("", t), null);
+  assert.equal(analyserVisitePub("?utm_source=google", t), null);
+  assert.deepEqual(analyserVisitePub("?utm_source=Facebook&utm_medium=paid", t), { fbclid: null, source: "facebook", le: t });
+  const v = analyserVisitePub("?fbclid=IwAR1_ab-C;x", t)!;
+  assert.equal(v.fbclid, "IwAR1_ab-Cx");
+  assert.equal(valeurFbc(v), `fb.1.${t}.IwAR1_ab-Cx`);
+  assert.equal(visitePubValide(v, t + 27 * 86_400_000), true);
+  assert.equal(visitePubValide(v, t + 28 * 86_400_000), false);
+  assert.equal(visitePubValide(null, t), false);
+});

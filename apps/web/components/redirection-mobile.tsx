@@ -1,5 +1,6 @@
 "use client";
 
+import { memoriserVisitePub } from "@factureplus/core";
 import { useEffect } from "react";
 
 /** Préférence « version ordinateur » choisie sur téléphone (sinon : application) */
@@ -62,6 +63,8 @@ function sessionEnregistree(): boolean {
  */
 export function RedirectionMobile() {
   useEffect(() => {
+    // Arrivée par une publicité Meta : notée avant toute redirection (l'adresse de /app perd fbclid)
+    memoriserVisitePub(window.location.search);
     try {
       if (localStorage.getItem(CLE_VERSION_SITE) === "ordinateur") return;
     } catch { /* stockage indisponible */ }

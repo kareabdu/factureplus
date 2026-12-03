@@ -9,7 +9,7 @@ export default function Confidentialite() {
     <>
       <header>
         <h1>Politique de confidentialité</h1>
-        <p className="mt-1 text-sm text-muted">FacturePlus, édité par AppliKare (Sénégal). Mise à jour : 30 novembre 2026.</p>
+        <p className="mt-1 text-sm text-muted">FacturePlus, édité par AppliKare (Sénégal). Mise à jour : 3 décembre 2026.</p>
       </header>
 
       <section>
@@ -40,7 +40,7 @@ export default function Confidentialite() {
           <li>Vercel (hébergement du site web) ;</li>
           <li>Unitech Pay, Wave et Orange Money (paiement de l&apos;abonnement) ;</li>
           <li>Google et Apple, uniquement si vous choisissez de vous connecter avec eux ;</li>
-          <li>Meta (Facebook, Instagram), uniquement pour la mesure de nos publicités sur les pages publiques du site, si vous l&apos;acceptez.</li>
+          <li>Meta (Facebook, Instagram), uniquement pour la mesure de nos publicités, si vous êtes arrivé par l&apos;une d&apos;elles et l&apos;acceptez.</li>
         </ul>
         <p className="mt-2">Elles peuvent aussi être communiquées si la loi l&apos;exige.</p>
       </section>
@@ -67,10 +67,14 @@ export default function Confidentialite() {
       <section>
         <h2>Cookies</h2>
         <p>L&apos;application et l&apos;espace de gestion n&apos;utilisent que le stockage technique nécessaire à votre session : aucun cookie publicitaire ou de pistage.</p>
-        <p className="mt-2" id="publicite"><strong>Mesure des publicités.</strong> Sur les pages publiques du site (accueil, connexion, inscription),
-          et seulement si vous l&apos;acceptez dans le bandeau prévu à cet effet, nous utilisons le pixel Meta pour savoir si une visite ou
-          une inscription vient de nos publicités Facebook ou Instagram. Meta reçoit alors les pages visitées et l&apos;événement
-          « inscription », jamais le contenu de votre compte ni vos données de gestion. Vous pouvez refuser sans aucune conséquence
+        <p className="mt-2" id="publicite"><strong>Mesure des publicités.</strong> Si vous arrivez sur le site par l&apos;une de nos publicités Facebook, Instagram
+          ou WhatsApp, et seulement si vous l&apos;acceptez dans le bandeau prévu à cet effet, nous utilisons le pixel Meta pour savoir si
+          cette publicité a été utile, pendant 28 jours au plus. Meta reçoit alors les pages publiques visitées (accueil, connexion,
+          inscription), le cookie d&apos;identification du clic publicitaire et, le cas échéant, l&apos;événement « abonnement » (formule et
+          montant), jamais le contenu de votre compte ni vos données de gestion. Les autres visiteurs ne voient pas ce bandeau et
+          rien n&apos;est envoyé à Meta. L&apos;identifiant du clic publicitaire
+          (ajouté par Meta à l&apos;adresse) est conservé dans votre navigateur dès votre arrivée, mais n&apos;est transmis à Meta qu&apos;après
+          votre accord. Vous pouvez refuser sans aucune conséquence
           sur le service ; pour changer d&apos;avis, effacez les données du site dans votre navigateur.</p>
       </section>
 

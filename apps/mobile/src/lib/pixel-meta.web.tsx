@@ -1,4 +1,4 @@
-import { paiementsASignaler, type PaiementAbonnement } from '@factureplus/core';
+import { estVisiteurPub, memoriserVisitePub, paiementsASignaler, poserCookieFbc, type PaiementAbonnement } from '@factureplus/core';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -8,7 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 /**
  * Pixel Meta de la version navigateur (/app) : écrans de connexion et d'inscription seulement, après accord du
- * visiteur. Même pixel et même clé d'accord que le site (apps/web/components/pixel-meta.tsx) : même origine,
+ * visiteur venu d'une publicité Meta (visite-pub.ts, 28 jours). Même pixel et même clé d'accord que le site (apps/web/components/pixel-meta.tsx) : même origine,
  * donc un accord donné sur le site vaut ici. Événements : PageView (connexion, inscription), Subscribe (abonnement payé).
  */
 const PIXEL = process.env.EXPO_PUBLIC_META_PIXEL_ID?.trim() || '1727992672256096';
@@ -26,6 +26,7 @@ const lireAccord = (): 'oui' | 'non' | null => {
 function chargerPixel() {
   const w = fenetre();
   if (!w || w.fbq) return;
+  poserCookieFbc(); // attribution du clic publicitaire, même si le visiteur a changé de page
   const fbq: Fbq = (...args: unknown[]) => { if (fbq.callMethod) fbq.callMethod(...args); else fbq.queue!.push(args); };
   fbq.push = fbq; fbq.loaded = true; fbq.version = '2.0'; fbq.queue = [];
   w.fbq = fbq; w._fbq = fbq;
@@ -41,10 +42,10 @@ const CLE_SIGNALES = 'factureplus.meta-abonnements';
 /**
  * Événement Subscribe pour chaque paiement d'abonnement confirmé (montant en FCFA), une seule fois par paiement
  * (mémorisé sur l'appareil ; l'identifiant du paiement sert aussi d'eventID à Meta pour écarter les doublons).
- * Sans accord du visiteur, rien n'est chargé ni envoyé.
+ * Sans accord du visiteur, ou s'il n'est pas venu d'une publicité, rien n'est chargé ni envoyé.
  */
 export function signalerAbonnementsMeta(paiements: PaiementAbonnement[]) {
-  if (lireAccord() !== 'oui') return;
+  if (lireAccord() !== 'oui' || !estVisiteurPub()) return;
   let deja: string[] = [];
   try { deja = JSON.parse(localStorage.getItem(CLE_SIGNALES) ?? '[]'); } catch { /* liste illisible : repartir de zéro */ }
   const nouveaux = paiementsASignaler(paiements, new Set(deja));
@@ -60,7 +61,11 @@ export function BandeauPixelMeta() {
   const theme = useTheme();
   const [accord, setAccord] = useState<'oui' | 'non' | null | 'lecture'>('lecture');
 
-  useEffect(() => { setAccord(lireAccord()); }, []);
+  useEffect(() => {
+    if (typeof window !== 'undefined') memoriserVisitePub(window.location.search);
+    // Visiteur sans publicité : ni bandeau ni pixel
+    setAccord(estVisiteurPub() ? lireAccord() : 'non');
+  }, []);
   useEffect(() => {
     if (accord !== 'oui') return;
     chargerPixel();

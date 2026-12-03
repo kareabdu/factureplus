@@ -7,6 +7,7 @@ export * from "./erreurs";
 export * from "./equipe";
 export * from "./compte";
 export * from "./regles-abonnement";
+export * from "./visite-pub";
 export * from "./abonnement";
 export * from "./administration";
 export * from "./regles-depenses";

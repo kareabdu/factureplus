@@ -7,7 +7,7 @@
 // Rendu image par image dans Chrome sans interface (protocole DevTools), encodage H.264 + AAC dans Chrome
 // (WebCodecs) et assemblage MP4 par mp4-muxer : aucun outil externe (pas de ffmpeg).
 // Usage : node capture/video.mjs  →  capture/output/video/factureplus-lancement-{vertical,carre}.mp4
-//   FORMAT=carre (ou vertical) : un seul format ; SECONDES=3 : essai rapide sur le début ; EFFETS=non : sans effets sonores.
+//   FORMAT=carre (ou vertical) : un seul format ; SECONDES=3 : essai rapide sur le début ; EFFETS=non : sans effets sonores ; MUSIQUE=non : sans musique.
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -156,6 +156,63 @@ function effets(temps) {
   ];
 }
 
+// --- Musique instrumentale, composée et synthétisée ici (aucun fichier ni droit d'auteur) ---
+// 108 BPM, do majeur, grille do – sol – la mineur – fa (une mesure chacun) : nappe, basse, marimba en arpèges,
+// percussions légères (grosse caisse, claquements, charleston, shaker) à partir de la 2e scène.
+const BPM = 108, TEMPS = 60 / BPM, MESURE = 4 * TEMPS;
+const GRILLE = [
+  { basse: 65.41, notes: [261.63, 329.63, 392.0] },  // do
+  { basse: 49.0, notes: [196.0, 246.94, 293.66] },   // sol
+  { basse: 55.0, notes: [220.0, 261.63, 329.63] },   // la mineur
+  { basse: 43.65, notes: [174.61, 220.0, 261.63] },  // fa
+];
+/** Ajoute à `o` un son de durée d, à l'instant t, produit par gen(temps local) (en échantillons). */
+function jouer(o, t, d, gen) {
+  const i0 = Math.round(t * FREQ), n = Math.round(d * FREQ);
+  for (let i = 0; i < n && i0 + i < o.length; i++) if (i0 + i >= 0) o[i0 + i] += gen(i / FREQ);
+}
+function musique(total, debutRythme) {
+  const o = new Float32Array(Math.ceil(total * FREQ));
+  const mesures = Math.ceil(total / MESURE);
+  for (let m = 0; m < mesures; m++) {
+    const t0 = m * MESURE, { basse, notes } = GRILLE[m % 4];
+    // Nappe : accord tenu, quelques harmoniques douces, légère désaccordée, attaque et relâche lentes
+    jouer(o, t0, MESURE + 0.4, (t) => {
+      const env = Math.min(1, t / 0.35) * Math.min(1, Math.max(0, (MESURE + 0.4 - t) / 0.5));
+      return notes.reduce((s, f) => s + Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 1.003 * 2 * t)
+        + 0.12 * Math.sin(2 * Math.PI * f * 3 * t), 0) * env * 0.045;
+    });
+    // Marimba : arpège en croches, une octave au-dessus, temps forts plus appuyés
+    [0, 1, 2, 1, 2, 1, 0, 2].forEach((k, c) => {
+      const f = notes[k] * 2, v = c % 2 ? 0.55 : 0.85;
+      jouer(o, t0 + c * TEMPS / 2, 0.5, (t) =>
+        (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(2 * Math.PI * f * 4 * t) * Math.exp(-t * 30)) * Math.exp(-t * 9) * Math.min(1, t * 900) * 0.11 * v);
+    });
+    if (t0 + 0.01 < debutRythme) continue;
+    // Basse : temps 1, « et » de 2, temps 3 et « et » de 4 (rythme chaloupé)
+    for (const [b, d] of [[0, 0.7], [1.5, 0.35], [2, 0.7], [3.5, 0.35]]) {
+      jouer(o, t0 + b * TEMPS, d * TEMPS * 2, (t) =>
+        (Math.sin(2 * Math.PI * basse * t) + 0.3 * Math.sin(4 * Math.PI * basse * t)) * Math.exp(-t * 2.5) * Math.min(1, t * 300) * 0.22);
+    }
+    for (let b = 0; b < 4; b++) {
+      // Grosse caisse sur chaque temps, claquement sur 2 et 4
+      jouer(o, t0 + b * TEMPS, 0.3, (t) => Math.sin(2 * Math.PI * (48 + 90 * Math.exp(-t * 40)) * t) * Math.exp(-t * 14) * 0.3);
+      if (b % 2) { let p = 0; jouer(o, t0 + b * TEMPS, 0.18, (t) => { const n = bruit(), y = n - p; p = n; return y * Math.exp(-t * 28) * 0.07; }); }
+      // Charleston sur les contretemps, shaker en doubles croches
+      for (let q = 0; q < 4; q++) {
+        let p = 0; const fort = q === 2;
+        jouer(o, t0 + (b + q / 4) * TEMPS, 0.06, (t) => { const n = bruit(), y = n - p; p = n; return y * Math.exp(-t * (fort ? 55 : 90)) * (fort ? 0.05 : 0.022); });
+      }
+    }
+  }
+  // Fondu d'entrée bref, fondu de sortie sur les 2,5 dernières secondes
+  for (let i = 0; i < o.length; i++) {
+    const t = i / FREQ;
+    o[i] *= Math.min(1, t / 0.4) * Math.min(1, Math.max(0, (total - t) / 2.5));
+  }
+  return o;
+}
+
 /** Début et durée de chaque scène d'après la longueur de sa phrase ; piste audio mixée (WAV mono). */
 function minuter(voix) {
   let t = 0;
@@ -174,6 +231,17 @@ function minuter(voix) {
     for (let i = 0; i < son.length && i0 + i < mix.length; i++) if (i0 + i >= 0) mix[i0 + i] += son[i] * gain;
   };
   temps.forEach(({ voixA }, i) => poser(voixA, Float32Array.from(voix[i], (v) => v / 32768)));
+  if (process.env.MUSIQUE !== "non") {
+    // Musique baissée sous la voix (compression « sidechain » : suiveur d'enveloppe de la narration)
+    const fond = musique(total, temps[1].T);
+    let env = 0;
+    const attaque = Math.exp(-1 / (0.01 * FREQ)), relache = Math.exp(-1 / (0.35 * FREQ));
+    for (let i = 0; i < mix.length; i++) {
+      const a = Math.abs(mix[i]);
+      env = a > env ? attaque * env + (1 - attaque) * a : relache * env + (1 - relache) * a;
+      mix[i] += fond[i] * (1 - 0.5 * Math.min(1, env * 8)) * 0.3;
+    }
+  }
   if (process.env.EFFETS !== "non") for (const [debut, son, gain] of effets(temps)) poser(debut, son, gain);
   const pcm = Int16Array.from(mix, (v) => Math.round(Math.tanh(v * 1.1) * 32000));
   const entete = Buffer.alloc(44);
@@ -182,6 +250,8 @@ function minuter(voix) {
   entete.writeUInt32LE(FREQ * 2, 28); entete.writeUInt16LE(2, 32); entete.writeUInt16LE(16, 34); entete.write("data", 36);
   entete.writeUInt32LE(pcm.byteLength, 40);
   writeFileSync(join(travail, "narration.wav"), Buffer.concat([entete, Buffer.from(pcm.buffer)]));
+  // AUDIO=oui : copie de la bande-son mixée à côté des vidéos (écoute ou contrôle des niveaux)
+  if (process.env.AUDIO === "oui") { mkdirSync(sortie, { recursive: true }); copyFileSync(join(travail, "narration.wav"), join(sortie, "bande-son.wav")); }
   return { temps, total };
 }
 

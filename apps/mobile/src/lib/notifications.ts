@@ -2,13 +2,13 @@
 // Le jeton Expo de l'appareil est enregistré en base (RPC enregistrer_appareil_push) ; la fonction Edge
 // « push-stock » envoie les notifications quand une alerte de stock s'ouvre ou passe en rupture.
 // Version web : notifications.web.ts (sans effet).
-import { enregistrerAppareilPush, retirerAppareilPush, type DonneesNotificationStock } from '@factureplus/core';
+import { enregistrerAppareilPush, LIEN_APP_STORE, retirerAppareilPush, type DonneesNotificationStock } from '@factureplus/core';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { confirmer } from '@/lib/confirmer';
 import { supabase } from '@/lib/supabase';
@@ -125,6 +125,8 @@ export function useNotificationsStock(pret: boolean, equipeId: string | null, us
     traitee.current = id;
     const donnees = reponse.notification.request.content.data as Partial<DonneesNotificationStock> | undefined;
     if (donnees?.type === 'stock' && donnees.produitId) router.push(`/produit/${donnees.produitId}`);
+    // Notification de mise à jour de l'app : ouvre la fiche FacturePlus de l'App Store
+    else if ((donnees as { type?: string } | undefined)?.type === 'maj') void Linking.openURL(LIEN_APP_STORE);
     Notifications.clearLastNotificationResponse();
   }, [pret, reponse]);
 

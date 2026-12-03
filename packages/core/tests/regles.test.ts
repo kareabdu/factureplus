@@ -196,3 +196,12 @@ test("pixel Meta : visiteurs venus d'une publicité seulement, pendant 28 jours"
   assert.equal(visitePubValide(v, t + 28 * 86_400_000), false);
   assert.equal(visitePubValide(null, t), false);
 });
+
+test("mise à jour de l'app : comparaison des numéros de version", async () => {
+  const { versionPlusRecente } = await import("../src/versions.ts");
+  assert.equal(versionPlusRecente("1.0.2", "1.0.1"), true);
+  assert.equal(versionPlusRecente("1.0.10", "1.0.9"), true);
+  assert.equal(versionPlusRecente("1.1", "1.0.9"), true);
+  assert.equal(versionPlusRecente("1.0.1", "1.0.1"), false);
+  assert.equal(versionPlusRecente("1.0.0", "1.0.1"), false);
+});

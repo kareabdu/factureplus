@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BandeauAbonnement } from '@/components/bandeau-abonnement';
+import { BandeauMiseAJour } from '@/components/bandeau-mise-a-jour';
 import { FiltresPeriode } from '@/components/filtres-periode';
 import { Icone, type NomIcone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
@@ -56,6 +57,7 @@ export default function Accueil() {
       </View>
 
       <BandeauAbonnement />
+      <BandeauMiseAJour />
       {erreur && <ErreurChargement message={erreur} reessayer={recharger} />}
 
       <FiltresPeriode periode={periode} onChange={changerPeriode} />

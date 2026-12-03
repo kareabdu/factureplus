@@ -72,9 +72,7 @@ export default function Confidentialite() {
           cette publicité a été utile, pendant 28 jours au plus. Meta reçoit alors les pages publiques visitées (accueil, connexion,
           inscription), le cookie d&apos;identification du clic publicitaire et, le cas échéant, l&apos;événement « abonnement » (formule et
           montant), jamais le contenu de votre compte ni vos données de gestion. Les autres visiteurs ne voient pas ce bandeau et
-          rien n&apos;est envoyé à Meta. L&apos;identifiant du clic publicitaire
-          (ajouté par Meta à l&apos;adresse) est conservé dans votre navigateur dès votre arrivée, mais n&apos;est transmis à Meta qu&apos;après
-          votre accord. Vous pouvez refuser sans aucune conséquence
+          rien n&apos;est envoyé à Meta. Vous pouvez refuser sans aucune conséquence
           sur le service ; pour changer d&apos;avis, effacez les données du site dans votre navigateur.</p>
       </section>
 

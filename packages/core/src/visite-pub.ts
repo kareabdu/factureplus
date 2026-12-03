@@ -50,17 +50,14 @@ export function lireVisitePub(): VisitePub | null {
 }
 
 /**
- * À appeler à l'arrivée sur chaque page (avant toute redirection) : note une visite venue d'une publicité et pose
- * aussitôt le cookie _fbc du clic, sans attendre l'accord (il reste sur l'appareil : le pixel, qui seul l'envoie
- * à Meta, ne se charge qu'après accord). Un nouveau clic remplace l'ancien. Navigateur seulement.
+ * À appeler à l'arrivée sur chaque page (avant toute redirection) : note une visite venue d'une publicité.
+ * Le cookie _fbc du clic n'est posé qu'après accord (poserCookieFbc, au chargement du pixel).
+ * Un nouveau clic remplace l'ancien. Navigateur seulement (sans stockage : rien).
  */
 export function memoriserVisitePub(recherche: string): VisitePub | null {
   const visite = analyserVisitePub(recherche);
   if (visite) {
     try { stockage()?.setItem(CLE_VISITE_PUB, JSON.stringify(visite)); } catch { /* stockage indisponible */ }
-    const fbc = valeurFbc(visite);
-    const d = (globalThis as { document?: Document }).document;
-    if (fbc && d) d.cookie = `_fbc=${fbc}; max-age=7776000; path=/; SameSite=Lax`;
   }
   return visite;
 }

@@ -12,6 +12,11 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "FacturePlus", template: "%s · FacturePlus" },
   description: "Gestion de stock, factures et achats pour les commerçants.",
+  // Safari sur iPhone et iPad : bannière « Ouvrir / Obtenir » de l'app FacturePlus de l'App Store
+  itunes: { appId: "6836078001" },
+  // Écran d'accueil (iOS) si l'utilisateur ajoute le site plutôt que d'installer l'app
+  // (icône : app/apple-icon.png)
+  appleWebApp: { title: "FacturePlus", capable: true, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

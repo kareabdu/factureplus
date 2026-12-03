@@ -3,7 +3,8 @@
 // Lancé avant « next build » (en local comme sur Vercel). Variables Supabase : celles de l'app mobile
 // (apps/mobile/.env) ou, à défaut, celles du site (NEXT_PUBLIC_*), identiques.
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const racine = fileURLToPath(new URL("..", import.meta.url));
@@ -25,4 +26,17 @@ if (r.status !== 0) {
   console.error(`Export web de l'application mobile échoué (code ${r.status}).`);
   process.exit(r.status ?? 1);
 }
+// En-tête de la page : langue, bannière App Store (Safari iOS), manifeste d'installation (Android) et icône
+// d'écran d'accueil, les mêmes que sur le site (apps/web/app/layout.tsx et manifest.ts)
+const page = join(sortie, "index.html");
+const html = readFileSync(page, "utf8");
+const entete = [
+  '<meta name="apple-itunes-app" content="app-id=6836078001" />',
+  '<link rel="manifest" href="/manifest.webmanifest" />',
+  '<link rel="apple-touch-icon" href="/apple-icon.png" />',
+  '<meta name="apple-mobile-web-app-title" content="FacturePlus" />',
+  '<meta name="theme-color" content="#f4f6f4" />',
+].join("\n    ");
+if (!html.includes("</title>")) throw new Error("index.html de /app sans <title> : en-tête non ajouté");
+writeFileSync(page, html.replace('<html lang="en">', '<html lang="fr">').replace("</title>", `</title>\n    ${entete}`));
 console.log(`Application mobile pour le navigateur : ${sortie.replace(racine, "")}`);

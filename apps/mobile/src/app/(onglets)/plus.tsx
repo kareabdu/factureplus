@@ -8,6 +8,7 @@ import { Ecran, Interrupteur, LigneListe, Pastilles, Section } from '@/component
 import { Spacing } from '@/constants/theme';
 import { confirmer, signalerErreur } from '@/lib/confirmer';
 import { useEquipe, useSession } from '@/lib/espace';
+import { useInstallation } from '@/lib/installation';
 import { oublierAppareilPush, usePreferenceNotifications } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { useThemeApp } from '@/lib/theme';
@@ -17,6 +18,7 @@ export default function Plus() {
   const { equipeId, parametres, abonnement, estAdmin, rafraichir } = useEquipe();
   const { preference, changerPreference } = useThemeApp();
   const notifications = usePreferenceNotifications();
+  const installer = useInstallation();
 
   return (
     <Ecran onglets>
@@ -60,6 +62,12 @@ export default function Plus() {
         <Pastilles libelle="Apparence" options={(Object.keys(LIBELLES_THEMES) as PreferenceTheme[]).map((code) => ({ code, libelle: LIBELLES_THEMES[code] }))}
           valeur={preference} onChange={changerPreference} />
       </Section>
+
+      {installer && (
+        // Navigateur compatible (Android) : application sur l'écran d'accueil
+        <LigneListe icone="installer" titre="Installer l'application" sousTitre="Raccourci sur l'écran d'accueil"
+          onPress={() => { installer().catch((e) => signalerErreur(e, 'Installation')); }} />
+      )}
 
       {Platform.OS === 'web' && (
         // Navigateur sur téléphone : retour au site complet (version ordinateur), mémorisé

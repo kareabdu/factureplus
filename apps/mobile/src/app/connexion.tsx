@@ -8,6 +8,7 @@ import { BoutonAideWhatsApp } from '@/components/aide-whatsapp';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Bouton, Champ, Ecran, Lien, Logo } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { lienAppStore, useInstallation } from '@/lib/installation';
 import { BandeauPixelMeta } from '@/lib/pixel-meta';
 import { supabase } from '@/lib/supabase';
 
@@ -16,6 +17,8 @@ export default function Connexion() {
   const [motDePasse, setMotDePasse] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
+  const installer = useInstallation();
+  const appStore = lienAppStore();
 
   async function seConnecter() {
     if (!email.trim() || !motDePasse) {
@@ -48,6 +51,12 @@ export default function Connexion() {
       <View style={{ marginTop: Spacing.three }}>
         <Lien titre="Pas encore de compte ? Créer un compte" onPress={() => router.push('/inscription')} />
       </View>
+      {/* Navigateur : l'app de l'App Store sur iPhone, l'application installée sur l'écran d'accueil sur Android */}
+      {appStore ? (
+        <Lien titre="Télécharger l'app iPhone sur l'App Store" onPress={() => { window.location.href = appStore; }} />
+      ) : installer ? (
+        <Lien titre="Installer l'application sur ce téléphone" onPress={() => { installer().catch(() => { /* refusé ou indisponible */ }); }} />
+      ) : null}
       <BoutonAideWhatsApp />
       <BandeauPixelMeta />
     </Ecran>

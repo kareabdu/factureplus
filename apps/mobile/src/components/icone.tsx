@@ -46,6 +46,7 @@ export const ICONES = {
   importer: { ios: 'square.and.arrow.down', android: 'upload_file' },
   exporter: { ios: 'square.and.arrow.up', android: 'download' },
   notification: { ios: 'bell.fill', android: 'notifications' },
+  installer: { ios: 'arrow.down.app', android: 'install_mobile' },
 } as const satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 
 export type NomIcone = keyof typeof ICONES;

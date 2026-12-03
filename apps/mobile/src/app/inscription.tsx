@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { ConnexionSociale } from '@/components/connexion-sociale';
+import { BoutonAideWhatsApp } from '@/components/aide-whatsapp';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Bouton, Champ, Ecran, Lien } from '@/components/ui';
 import { BandeauPixelMeta } from '@/lib/pixel-meta';
@@ -71,7 +72,8 @@ export default function Inscription() {
         <Bouton titre="Confirmer" onPress={confirmer} chargement={chargement} />
         <Lien titre="Renvoyer un code" onPress={renvoyer} />
         <Lien titre="Aller à la connexion" onPress={() => router.replace('/connexion')} />
-        <BandeauPixelMeta />
+        <BoutonAideWhatsApp />
+      <BandeauPixelMeta />
     </Ecran>
     );
   }
@@ -88,6 +90,7 @@ export default function Inscription() {
         autoComplete="new-password" textContentType="newPassword" aide="8 caractères minimum" />
       <Bouton titre="Créer mon compte" onPress={creerCompte} chargement={chargement} />
       <Lien titre="J'ai déjà un compte" onPress={() => router.back()} />
+      <BoutonAideWhatsApp />
       <BandeauPixelMeta />
     </Ecran>
   );

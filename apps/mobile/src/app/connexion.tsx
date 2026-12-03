@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ConnexionSociale } from '@/components/connexion-sociale';
+import { BoutonAideWhatsApp } from '@/components/aide-whatsapp';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Bouton, Champ, Ecran, Lien, Logo } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -47,6 +48,7 @@ export default function Connexion() {
       <View style={{ marginTop: Spacing.three }}>
         <Lien titre="Pas encore de compte ? Créer un compte" onPress={() => router.push('/inscription')} />
       </View>
+      <BoutonAideWhatsApp />
       <BandeauPixelMeta />
     </Ecran>
   );

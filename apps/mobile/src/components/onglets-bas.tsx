@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BoutonAideWhatsApp } from '@/components/aide-whatsapp';
 import { Icone, type NomIcone } from '@/components/icone';
 import { ContexteOngletsBas } from '@/components/onglets-contexte';
 import { useTheme } from '@/hooks/use-theme';
@@ -47,6 +48,8 @@ export function OngletsBas() {
         }} />
       ))}
     </Tabs>
+    {/* Navigateur seulement (rien sur iPad et iPhone Duo natifs) ; à gauche : le bouton « + » des listes est à droite */}
+    <BoutonAideWhatsApp cote="gauche" bas={HAUTEUR} />
     </ContexteOngletsBas.Provider>
   );
 }

@@ -2,6 +2,7 @@ import { traduireErreur } from '@factureplus/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { BoutonAideWhatsApp } from '@/components/aide-whatsapp';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Bouton, Champ, Ecran, Lien } from '@/components/ui';
 import { LIEN_REINITIALISATION } from '@/lib/lien-recuperation';
@@ -47,6 +48,7 @@ export default function MotDePasseOublie() {
         </>
       )}
       <Lien titre="Retour à la connexion" onPress={() => router.back()} />
+      <BoutonAideWhatsApp />
     </Ecran>
   );
 }

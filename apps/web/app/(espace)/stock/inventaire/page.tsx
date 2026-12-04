@@ -6,8 +6,9 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useDeferredValue, useMemo, useState } from "react";
 
+import { useNomEmplacement } from "@/components/emplacements";
 import { Alerte, Badge, Bouton, Carte, Chargement, EnTetePage, Recherche, Segments, Tableau } from "@/components/ui";
-import { useDonnees } from "@/lib/espace";
+import { useDonnees, useEquipe } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
 
 export default function PageInventaire() {
@@ -17,6 +18,8 @@ export default function PageInventaire() {
 function Inventaire() {
   const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
+  const { multiEmplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const { donnees, erreur, recharger, setDonnees } = useDonnees(() => chargerInventaire(supabase, id), [id]);
   const [recherche, setRecherche] = useState("");
   const [vue, setVue] = useState<"tous" | "a_compter" | "ecarts">("tous");
@@ -67,7 +70,7 @@ function Inventaire() {
 
   return (
     <>
-      <EnTetePage titre={`Inventaire ${inv.reference}`} retour="/stock/inventaires"
+      <EnTetePage titre={`Inventaire ${inv.reference}${multiEmplacements ? ` · ${nomEmplacement(inv.emplacement_id)}` : ""}`} retour="/stock/inventaires"
         description={ouvert ? `${comptes} / ${donnees.lignes.length} produits comptés` : `Clôturé le ${new Date(inv.cloture_le!).toLocaleDateString("fr-FR")} · ${inv.ecarts} écart(s)`}
         action={ouvert ? <>
           <Bouton variante="danger" onClick={async () => { if (window.confirm("Supprimer cet inventaire et ses comptages ?")) { await supprimerInventaire(supabase, id); router.replace("/stock/inventaires"); } }}>Supprimer</Bouton>

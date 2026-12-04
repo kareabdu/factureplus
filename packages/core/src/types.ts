@@ -130,6 +130,11 @@ export interface MouvementStock {
   document_id: string | null;
   achat_id: string | null;
   inventaire_id: string | null;
+  /** Emplacement du mouvement et quantités avant / après dans cet emplacement */
+  emplacement_id: string | null;
+  emplacement_avant: number | null;
+  emplacement_apres: number | null;
+  transfert_id: string | null;
   created_at: string;
   produits?: { nom: string; unite: string } | null;
 }
@@ -151,6 +156,8 @@ export interface Inventaire {
   statut: "brouillon" | "cloture";
   notes: string | null;
   ecarts: number;
+  /** Emplacement compté (null : principal) */
+  emplacement_id: string | null;
   created_at: string;
   cloture_le: string | null;
 }
@@ -203,6 +210,8 @@ export interface Document {
   montant_paye: number;
   /** Bon de livraison : nom du livreur, affiché sur le bon */
   livreur?: string | null;
+  /** Emplacement d'où sort le stock d'une facture (null : principal) */
+  emplacement_id?: string | null;
   source_id: string | null;
   valide_le: string | null;
   created_at: string;
@@ -258,6 +267,8 @@ export interface Achat {
   montant_paye: number;
   total: number;
   notes: string | null;
+  /** Emplacement de réception (null : principal) */
+  emplacement_id: string | null;
   created_at: string;
 }
 
@@ -277,4 +288,6 @@ export interface EnteteAchat {
   mode_paiement?: ModePaiement;
   montant_paye?: number;
   notes?: string | null;
+  /** Emplacement de réception (absent ou null : principal) */
+  emplacement_id?: string | null;
 }

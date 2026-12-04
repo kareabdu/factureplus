@@ -1,5 +1,5 @@
 import {
-  calculerTotaux, chargerClient, CLIENT_DE_PASSAGE, chargerDocument, enregistrerDocument, envoyerImageProduit, formaterMontant, formaterQuantite, LIBELLES_TYPE_DOCUMENT,
+  calculerTotaux, chargerClient, choisirEmplacementDocument, CLIENT_DE_PASSAGE, chargerDocument, enregistrerDocument, envoyerImageProduit, formaterMontant, formaterQuantite, LIBELLES_TYPE_DOCUMENT,
   statutAffiche, supprimerBrouillon, totalLigne, validerDocument,
   type Document, type EnteteDocument, type ReglageTaxe, type TypeDocument,
 } from '@factureplus/core';
@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ChampDate, versIso } from '@/components/champ-date';
+import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Badge, Bouton, BoutonIcone, ChargementPlein, Ecran, useReveler, useRevelerAuFocus } from '@/components/ui';
@@ -36,8 +37,10 @@ const dansJours = (iso: string, n: number) => {
  */
 export default function EditerDocument() {
   const params = useLocalSearchParams<{ id?: string; type?: TypeDocument; client_id?: string }>();
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacementCourant } = useEquipe();
   const theme = useTheme();
+  // Emplacement d'où sort le stock de la facture (choix proposé à partir de deux emplacements)
+  const [emplacement, setEmplacement] = useState<string | null>(params.id ? null : emplacementCourant?.id ?? null);
   const revelerEnBas = useRevelerAuFocus(true);
   // Dernière ligne et « + Ajouter un article » gardées à l'écran (ouverture, ajout d'un article)
   const reveler = useReveler();
@@ -90,6 +93,7 @@ export default function EditerDocument() {
       if (!actif) return;
       setExistant(d);
       setType(d.type);
+      setEmplacement(d.emplacement_id ?? null);
       setEntete({ client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
         date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [] });
       const charge = { client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
@@ -149,6 +153,9 @@ export default function EditerDocument() {
       idRef.current = nouvelId;
       setId(nouvelId);
       auto.marquer(signatureDocument(enteteFinale, lignes));
+      if (type === 'facture' && multiEmplacements && emplacement && emplacement !== existant?.emplacement_id) {
+        await choisirEmplacementDocument(supabase, nouvelId, emplacement);
+      }
       if (mode === 'valider') await validerDocument(supabase, nouvelId);
       vibrerSucces();
       if (mode === 'brouillon') router.back();
@@ -271,6 +278,8 @@ export default function EditerDocument() {
             <LigneTotal libelle={type === 'facture' ? 'Solde dû' : 'Total à payer'} valeur={m(Math.max(0, totaux.total - dejaPaye))} fort accent />
           </View>
         </Bloc>
+
+        {type === 'facture' && <ChoixEmplacement libelle="Emplacement (sortie du stock)" valeur={emplacement} onChange={setEmplacement} />}
 
         {/* Échéance (factures) */}
         {type === 'facture' && (

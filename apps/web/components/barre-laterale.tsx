@@ -20,6 +20,8 @@ export const SECTIONS: { titre?: string; liens: { href: string; libelle: string;
   { titre: "Stock", liens: [
     { href: "/stock/mouvements", libelle: "Mouvements", icone: "mouvements" },
     { href: "/stock/inventaires", libelle: "Inventaires", icone: "inventaire" },
+    { href: "/stock/transferts", libelle: "Transferts", icone: "transfert" },
+    { href: "/stock/emplacements", libelle: "Emplacements", icone: "emplacement" },
     { href: "/categories", libelle: "Catégories", icone: "categories" },
   ] },
   { titre: "Tiers", liens: [
@@ -32,6 +34,15 @@ export const SECTIONS: { titre?: string; liens: { href: string; libelle: string;
     { href: "/compte", libelle: "Mon compte", icone: "compte" },
   ] },
 ];
+
+/** Liens réservés aux équipes à plusieurs emplacements */
+const LIENS_MULTI_EMPLACEMENTS = ["/stock/transferts"];
+
+/** Sections de navigation de l'équipe (sans les transferts tant qu'il n'y a qu'un emplacement) */
+export function sectionsNavigation(estAdmin: boolean, multiEmplacements: boolean) {
+  return (estAdmin ? [...SECTIONS, SECTION_ADMIN] : SECTIONS)
+    .map((s) => ({ ...s, liens: s.liens.filter((l) => multiEmplacements || !LIENS_MULTI_EMPLACEMENTS.includes(l.href)) }));
+}
 
 export const SECTION_ADMIN = { titre: "Plateforme", liens: [{ href: "/admin", libelle: "Administration", icone: "admin" as NomIcone }] };
 
@@ -60,7 +71,7 @@ export function useThemeWeb() {
 export function BarreLaterale() {
   const pathname = usePathname();
   const { deconnecter, email } = useSession();
-  const { parametres, estAdmin } = useEquipe();
+  const { parametres, estAdmin, multiEmplacements } = useEquipe();
   const { theme, changerTheme } = useThemeWeb();
 
   const actif = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
@@ -77,7 +88,7 @@ export function BarreLaterale() {
         <div className="hidden px-5 pb-4 pt-6 md:block"><Logo inverse /></div>
         <p className="truncate px-5 pb-3 text-xs text-panneau-discret md:pt-0 pt-4">{parametres?.nom_entreprise}</p>
         <nav className="flex flex-1 flex-col gap-5 px-3">
-          {(estAdmin ? [...SECTIONS, SECTION_ADMIN] : SECTIONS).map((s, i) => (
+          {sectionsNavigation(estAdmin, multiEmplacements).map((s, i) => (
             <div key={i} className="flex flex-col gap-0.5">
               {s.titre && <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-panneau-discret">{s.titre}</p>}
               {s.liens.map((l) => (

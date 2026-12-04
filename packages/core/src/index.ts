@@ -18,6 +18,7 @@ export * from "./tableur";
 export * from "./produits-tableur";
 export * from "./notifications";
 export * from "./stock";
+export * from "./emplacements";
 export * from "./ventes";
 export * from "./achats";
 export * from "./resume";

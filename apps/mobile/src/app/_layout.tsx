@@ -105,6 +105,11 @@ function Navigation() {
         <Stack.Screen name="inventaires" options={{ headerShown: true, title: 'Inventaires' }} />
         <Stack.Screen name="inventaire/[id]" options={{ headerShown: true, title: 'Inventaire' }} />
         <Stack.Screen name="alertes" options={{ headerShown: true, title: 'Alertes de stock' }} />
+        <Stack.Screen name="emplacements" options={{ headerShown: true, title: 'Emplacements' }} />
+        <Stack.Screen name="emplacement/editer" options={{ ...modal, title: 'Emplacement' }} />
+        <Stack.Screen name="transferts" options={{ headerShown: true, title: 'Transferts' }} />
+        <Stack.Screen name="transfert/[id]" options={{ headerShown: true, title: 'Transfert' }} />
+        <Stack.Screen name="transfert/nouveau" options={{ headerShown: true, title: 'Nouveau transfert' }} />
         <Stack.Screen name="clients" options={{ headerShown: true, title: 'Clients' }} />
         <Stack.Screen name="client/[id]" options={{ headerShown: true, title: 'Client' }} />
         <Stack.Screen name="fournisseurs" options={{ headerShown: true, title: 'Fournisseurs' }} />

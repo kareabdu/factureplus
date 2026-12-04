@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  annulerDocument, calculerTotaux, chargerDocument, documentModifiable, envoyerImageProduit, convertirProforma, creerBonLivraison, enregistrerDocument, enregistrerReglement,
+  annulerDocument, calculerTotaux, choisirEmplacementDocument, chargerDocument, documentModifiable, envoyerImageProduit, convertirProforma, creerBonLivraison, enregistrerDocument, enregistrerReglement,
   formaterMontant, formaterQuantite, LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, CLIENT_DE_PASSAGE, ligneDepuisArticleLibre, ligneDepuisProduit, lireMontant, lireQuantite,
   refuserProforma, resteAPayer, statutAffiche, supprimerBrouillon, supprimerReglement, totalLigne, validerDocument,
   type Document, type EnteteDocument, type LigneDocument, type ModePaiement, type Reglement, type TypeDocument,
@@ -12,6 +12,7 @@ import { libelleEnregistrementAuto, useEnregistrementAuto } from "@factureplus/c
 import { Suspense, useRef, useState, type FormEvent } from "react";
 
 import { ChoixProduit, ChoixTiers } from "@/components/choix";
+import { ChoixEmplacement, useNomEmplacement } from "@/components/emplacements";
 import { Icone } from "@/components/icones";
 import { Alerte, Badge, Bouton, Carte, Champ, ChampMontant, Chargement, EnTetePage, Info, LienBouton, Liste, Modale, Tableau, Zone } from "@/components/ui";
 import { useDonnees, useEquipe } from "@/lib/espace";
@@ -53,8 +54,10 @@ function signatureDocument(entete: EnteteDocument, lignes: Ligne[]): string {
 
 function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; document: Document | null; lignesInitiales: LigneDocument[] }) {
   const router = useRouter();
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacementCourant } = useEquipe();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
+  // Emplacement d'où sort le stock de la facture (choix proposé à partir de deux emplacements)
+  const [emplacement, setEmplacement] = useState<string | null>(d ? d.emplacement_id ?? null : emplacementCourant?.id ?? null);
   const [entete, setEntete] = useState<EnteteDocument>(() => d ? {
     client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
     date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [],
@@ -103,6 +106,9 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
       const id = await enregistrerDocument(supabase, equipeId, type, idRef.current, enteteFinale, lignes);
       idRef.current = id;
       auto.marquer(signatureDocument(enteteFinale, lignes));
+      if (type === "facture" && multiEmplacements && emplacement && emplacement !== d?.emplacement_id) {
+        await choisirEmplacementDocument(supabase, id, emplacement);
+      }
       if (mode === "valider") await validerDocument(supabase, id);
       router.replace(mode === "brouillon" ? `/ventes?type=${type}` : `/ventes/document?id=${id}`);
     } catch (e) {
@@ -209,6 +215,7 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
           </Carte>
           <Carte titre="Détails">
             <div className="flex flex-col gap-4">
+              {type === "facture" && <ChoixEmplacement libelle="Emplacement (sortie du stock)" valeur={emplacement} onChange={setEmplacement} />}
               <Champ libelle="Date" type="date" value={entete.date ?? ""} onChange={(e) => setEntete((x) => ({ ...x, date: e.target.value }))} />
               {type === "facture" && <Champ libelle="Échéance" type="date" value={entete.echeance ?? ""} onChange={(e) => setEntete((x) => ({ ...x, echeance: e.target.value || null }))} />}
               <Zone libelle="Conditions" value={entete.conditions ?? ""} onChange={(e) => setEntete((x) => ({ ...x, conditions: e.target.value }))}
@@ -234,7 +241,8 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
   document: Document; lignes: LigneDocument[]; reglements: Reglement[]; recharger: () => Promise<void>;
 }) {
   const router = useRouter();
-  const { parametres } = useEquipe();
+  const { parametres, multiEmplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [erreur, setErreur] = useState<string | null>(null);
   const [encaisser, setEncaisser] = useState(false);
@@ -329,6 +337,7 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
               </ul>
             </Carte>
           )}
+          {d.type === "facture" && multiEmplacements && <Carte titre="Stock"><Info libelle="Emplacement" valeur={nomEmplacement(d.emplacement_id)} /></Carte>}
           {d.type === "bl" && d.livreur && <Carte titre="Livraison"><Info libelle="Livreur" valeur={d.livreur} /></Carte>}
           {d.source_id && <Link href={`/ventes/document?id=${d.source_id}`} className="text-sm text-primary hover:underline">{d.type === "bl" ? "Voir la facture d'origine" : "Voir la proforma d'origine"} →</Link>}
         </div>

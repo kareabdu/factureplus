@@ -30,6 +30,14 @@ const TRACES = {
     </>
   ),
   mouvements: <path d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4M17 20l-3.5-3.5M17 20l3.5-3.5" />,
+  emplacement: (
+    <>
+      <path d="M3.5 9.5 5 4h14l1.5 5.5" />
+      <path d="M3.5 9.5a2.8 2.8 0 0 0 5.67 0 2.8 2.8 0 0 0 5.66 0 2.8 2.8 0 0 0 5.67 0" />
+      <path d="M5 12v8h14v-8M10 20v-4.5h4V20" />
+    </>
+  ),
+  transfert: <path d="M4 8h14M14.5 4.5 18 8l-3.5 3.5M20 16H6M9.5 12.5 6 16l3.5 3.5" />,
   inventaire: (
     <>
       <rect x="4.5" y="3.5" width="15" height="17" rx="2" />

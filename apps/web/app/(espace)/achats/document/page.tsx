@@ -11,6 +11,7 @@ import { Suspense, useState } from "react";
 import { ChoixProduit, ChoixTiers } from "@/components/choix";
 import { Icone } from "@/components/icones";
 import { Alerte, Badge, Bouton, Carte, Champ, ChampMontant, Chargement, EnTetePage, Info, Liste, Tableau, Zone } from "@/components/ui";
+import { ChoixEmplacement, useNomEmplacement } from "@/components/emplacements";
 import { useDonnees, useEquipe } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
 
@@ -42,12 +43,12 @@ const MODES: ModePaiement[] = ["especes", "wave", "orange_money", "virement", "c
 
 function Editeur({ achat: a, lignesInitiales }: { achat: Achat | null; lignesInitiales: LigneAchat[] }) {
   const router = useRouter();
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, emplacementCourant } = useEquipe();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [entete, setEntete] = useState<EnteteAchat>(() => a ? {
     fournisseur_id: a.fournisseur_id, fournisseur_nom: a.fournisseur_nom, date: a.date, mode_paiement: a.mode_paiement,
-    reference_fournisseur: a.reference_fournisseur, notes: a.notes,
-  } : { fournisseur_nom: "", mode_paiement: "especes", date: new Date().toISOString().slice(0, 10) });
+    reference_fournisseur: a.reference_fournisseur, notes: a.notes, emplacement_id: a.emplacement_id,
+  } : { fournisseur_nom: "", mode_paiement: "especes", date: new Date().toISOString().slice(0, 10), emplacement_id: emplacementCourant?.id ?? null });
   const [lignes, setLignes] = useState<Ligne[]>(() => lignesInitiales.map((l) => ({ ...l, nom: l.produits?.nom ?? "", unite: l.produits?.unite ?? "" })));
   const [paye, setPaye] = useState<number | null>(a?.montant_paye || null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -118,6 +119,8 @@ function Editeur({ achat: a, lignesInitiales }: { achat: Achat | null; lignesIni
                 onChange={(f) => setEntete((e) => ({ ...e, fournisseur_id: f?.id ?? null, fournisseur_nom: f?.nom ?? "" }))} />
               <Champ libelle="N° de facture fournisseur" value={entete.reference_fournisseur ?? ""} onChange={(e) => setEntete((x) => ({ ...x, reference_fournisseur: e.target.value }))} />
               <Champ libelle="Date" type="date" value={entete.date ?? ""} onChange={(e) => setEntete((x) => ({ ...x, date: e.target.value }))} />
+              <ChoixEmplacement libelle="Emplacement de réception" valeur={entete.emplacement_id ?? null}
+                onChange={(id) => setEntete((x) => ({ ...x, emplacement_id: id }))} />
             </div>
           </Carte>
           <Carte titre="Paiement">
@@ -138,7 +141,8 @@ function Editeur({ achat: a, lignesInitiales }: { achat: Achat | null; lignesIni
 }
 
 function Consultation({ achat: a, lignes, recharger }: { achat: Achat; lignes: LigneAchat[]; recharger: () => Promise<void> }) {
-  const { parametres } = useEquipe();
+  const { parametres, multiEmplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -174,6 +178,7 @@ function Consultation({ achat: a, lignes, recharger }: { achat: Achat; lignes: L
           <Info libelle={`Payé (${LIBELLES_MODE_PAIEMENT[a.mode_paiement]})`} valeur={m(a.montant_paye)} />
           {a.total > a.montant_paye && <Info libelle="Reste dû" valeur={m(a.total - a.montant_paye)} fort />}
           {a.reference_fournisseur && <Info libelle="Facture fournisseur" valeur={a.reference_fournisseur} />}
+          {multiEmplacements && <Info libelle="Emplacement" valeur={nomEmplacement(a.emplacement_id)} />}
           {a.notes && <p className="mt-3 text-sm text-muted">{a.notes}</p>}
         </Carte>
       </div>

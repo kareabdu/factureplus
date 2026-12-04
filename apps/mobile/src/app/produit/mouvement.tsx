@@ -1,9 +1,10 @@
-import { chargerProduit, formaterQuantite, mouvementerStock, type TypeMouvement } from '@factureplus/core';
+import { chargerProduit, formaterQuantite, mouvementerStock, stocksDuProduit, type TypeMouvement } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
+import { ChoixEmplacement } from '@/components/emplacements';
 import { Alerte, Bouton, Carte, Champ, ChampQuantite, ChargementPlein, Ecran, Info, Pastilles } from '@/components/ui';
 import { vibrerSucces } from '@/lib/confirmer';
 import { useEquipe } from '@/lib/espace';
@@ -24,21 +25,27 @@ export default function Mouvement() {
   const [reference, setReference] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
-  const { parametres } = useEquipe();
-  const { donnees: p } = useDonnees(() => chargerProduit(supabase, params.id), [params.id]);
+  const { parametres, multiEmplacements, emplacementCourant } = useEquipe();
+  const [emplacement, setEmplacement] = useState<string | null>(emplacementCourant?.id ?? null);
+  const { donnees } = useDonnees(
+    () => Promise.all([chargerProduit(supabase, params.id), stocksDuProduit(supabase, params.id)]), [params.id]);
 
-  if (!p) return <ChargementPlein />;
+  if (!donnees) return <ChargementPlein />;
+  const [p, parEmplacement] = donnees;
+  // Plusieurs emplacements : stock de l'emplacement choisi (l'ajustement fixe sa quantité)
+  const stock = multiEmplacements && emplacement ? parEmplacement.get(emplacement) ?? 0 : p.quantite;
 
   const apres = quantite == null ? null
-    : type === 'entree' ? p.quantite + quantite : type === 'sortie' ? p.quantite - quantite : quantite;
+    : type === 'entree' ? stock + quantite : type === 'sortie' ? stock - quantite : quantite;
 
   async function valider() {
     if (quantite == null || (type !== 'ajustement' && quantite <= 0)) return setErreur('Saisissez une quantité valide.');
-    if (apres != null && apres < 0 && (type === 'ajustement' || parametres?.autoriser_stock_negatif === false)) return setErreur(`Stock insuffisant : ${formaterQuantite(p!.quantite)} ${p!.unite} disponibles.`);
+    if (apres != null && apres < 0 && (type === 'ajustement' || parametres?.autoriser_stock_negatif === false)) return setErreur(`Stock insuffisant : ${formaterQuantite(stock)} ${p.unite} disponibles.`);
     setErreur(null);
     setChargement(true);
     try {
-      await mouvementerStock(supabase, p!.id, type, quantite, motif, reference.trim() || undefined);
+      await mouvementerStock(supabase, p.id, type, quantite, motif, reference.trim() || undefined,
+        multiEmplacements ? emplacement : null);
       vibrerSucces();
       router.back();
     } catch (e) {
@@ -54,10 +61,11 @@ export default function Mouvement() {
         <Pastilles options={[{ code: 'entree', libelle: 'Entrée' }, { code: 'sortie', libelle: 'Sortie' }, { code: 'ajustement', libelle: 'Ajustement' }]}
           valeur={type} onChange={(t) => { setType(t); setMotif(MOTIFS[t][0]); }} />
         {erreur && <Alerte>{erreur}</Alerte>}
+        <ChoixEmplacement valeur={emplacement} onChange={setEmplacement} />
         <ChampQuantite key={type} libelle={type === 'ajustement' ? 'Quantité réelle en stock' : 'Quantité'} unite={p.unite}
           valeur={quantite} onChange={setQuantite} />
         <Carte>
-          <Info libelle="Stock actuel" valeur={`${formaterQuantite(p.quantite)} ${p.unite}`} />
+          <Info libelle="Stock actuel" valeur={`${formaterQuantite(stock)} ${p.unite}`} />
           <Info libelle="Après le mouvement" fort valeur={apres == null ? '—' : `${formaterQuantite(apres)} ${p.unite}`} />
         </Carte>
         <Pastilles libelle="Motif" options={MOTIFS[type].map((m) => ({ code: m, libelle: m }))} valeur={motif} onChange={setMotif} />

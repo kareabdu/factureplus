@@ -2,12 +2,13 @@
 
 import {
   chargerProduit, estStockBas, formaterMontant, formaterQuantite, LIBELLES_MOUVEMENT, lireQuantite, listerMouvements,
-  modifierProduit, mouvementerStock, supprimerProduit, type TypeMouvement,
+  modifierProduit, mouvementerStock, stocksDuProduit, supprimerProduit, type TypeMouvement,
 } from "@factureplus/core";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 
+import { ChoixEmplacement, useNomEmplacement } from "@/components/emplacements";
 import { Alerte, Badge, Bouton, Carte, Champ, Chargement, EnTetePage, Info, LienBouton, Modale, Segments, Tableau } from "@/components/ui";
 import { useDonnees, useEquipe } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
@@ -19,18 +20,20 @@ export default function PageFiche() {
 function Fiche() {
   const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [mouvement, setMouvement] = useState<TypeMouvement | null>(null);
   const [erreurAction, setErreurAction] = useState<string | null>(null);
   const { donnees, erreur, recharger } = useDonnees(
-    () => Promise.all([chargerProduit(supabase, id), listerMouvements(supabase, equipeId, { produitId: id, limite: 50 })]),
+    () => Promise.all([chargerProduit(supabase, id), listerMouvements(supabase, equipeId, { produitId: id, limite: 50 }),
+      stocksDuProduit(supabase, id)]),
     [id, equipeId],
   );
 
   if (erreur && !donnees) return <Alerte>{erreur}</Alerte>;
   if (!donnees) return <Chargement />;
-  const [p, mouvements] = donnees;
+  const [p, mouvements, parEmplacement] = donnees;
 
   async function supprimer() {
     if (!window.confirm(`Supprimer « ${p.nom} » ?`)) return;
@@ -64,6 +67,13 @@ function Fiche() {
               {formaterQuantite(p.quantite)} <span className="text-base font-normal text-muted">{p.unite}</span>
             </p>
             {p.seuil_alerte > 0 && <p className="mt-1 text-sm text-muted">Alerte à {formaterQuantite(p.seuil_alerte)} {p.unite}</p>}
+            {multiEmplacements && (
+              <div className="mt-4 border-t border-border pt-3">
+                {emplacements.filter((e) => e.actif || (parEmplacement.get(e.id) ?? 0) !== 0).map((e) => (
+                  <Info key={e.id} libelle={e.nom} valeur={`${formaterQuantite(parEmplacement.get(e.id) ?? 0)} ${p.unite}`} />
+                ))}
+              </div>
+            )}
             {/* Action principale : réapprovisionner par un achat (coût d'achat et stock mis à jour ensemble) */}
             <div className="mt-4 flex flex-wrap gap-2">
               <LienBouton href={`/achats/document?produit=${p.id}`} icone="achats">Nouvel achat</LienBouton>
@@ -84,12 +94,13 @@ function Fiche() {
         </div>
 
         <Carte titre="Mouvements de stock" sansMarge>
-          <Tableau entetes={[{ libelle: "Date" }, { libelle: "Type" }, { libelle: "Référence" }, { libelle: "Variation", droite: true }, { libelle: "Après", droite: true }]}
+          <Tableau entetes={[{ libelle: "Date" }, { libelle: "Type" }, ...(multiEmplacements ? [{ libelle: "Emplacement" }] : []), { libelle: "Référence" }, { libelle: "Variation", droite: true }, { libelle: "Après", droite: true }]}
             vide={mouvements.length === 0 ? <p className="p-5 text-sm text-muted">Aucun mouvement.</p> : undefined}>
             {mouvements.map((mv) => (
               <tr key={mv.id}>
                 <td className="px-4 py-2.5 text-muted">{new Date(mv.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</td>
                 <td className="px-4 py-2.5">{LIBELLES_MOUVEMENT[mv.type]}{mv.motif && <span className="text-muted"> · {mv.motif}</span>}</td>
+                {multiEmplacements && <td className="px-4 py-2.5 text-muted">{nomEmplacement(mv.emplacement_id)}</td>}
                 <td className="px-4 py-2.5">
                   {mv.document_id ? <Link className="text-primary hover:underline" href={`/ventes/document?id=${mv.document_id}`}>{mv.reference}</Link>
                     : mv.achat_id ? <Link className="text-primary hover:underline" href={`/achats/document?id=${mv.achat_id}`}>{mv.reference}</Link>
@@ -106,21 +117,26 @@ function Fiche() {
       </div>
 
       <Modale ouverte={!!mouvement} titre="Mouvement de stock" onFermer={() => setMouvement(null)}>
-        {mouvement && <FormMouvement produit={p} typeInitial={mouvement} onFait={async () => { setMouvement(null); await recharger(); }} />}
+        {mouvement && <FormMouvement produit={p} parEmplacement={parEmplacement} typeInitial={mouvement} onFait={async () => { setMouvement(null); await recharger(); }} />}
       </Modale>
     </>
   );
 }
 
-function FormMouvement({ produit: p, typeInitial, onFait }: {
-  produit: { id: string; quantite: number; unite: string }; typeInitial: TypeMouvement; onFait: () => Promise<void>;
+function FormMouvement({ produit: p, parEmplacement, typeInitial, onFait }: {
+  produit: { id: string; quantite: number; unite: string }; parEmplacement: Map<string, number>;
+  typeInitial: TypeMouvement; onFait: () => Promise<void>;
 }) {
+  const { multiEmplacements, emplacementCourant } = useEquipe();
+  const [emplacement, setEmplacement] = useState<string | null>(emplacementCourant?.id ?? null);
+  // Plusieurs emplacements : stock de l'emplacement choisi (l'ajustement fixe sa quantité)
+  const stock = multiEmplacements && emplacement ? parEmplacement.get(emplacement) ?? 0 : p.quantite;
   const [type, setType] = useState(typeInitial);
   const [quantite, setQuantite] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
   const q = lireQuantite(quantite);
-  const apres = q == null ? null : type === "entree" ? p.quantite + q : type === "sortie" ? p.quantite - q : q;
+  const apres = q == null ? null : type === "entree" ? stock + q : type === "sortie" ? stock - q : q;
 
   async function envoyer(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -128,7 +144,8 @@ function FormMouvement({ produit: p, typeInitial, onFait }: {
     if (q == null || (type !== "ajustement" && q <= 0)) return setErreur("Quantité invalide.");
     setChargement(true);
     try {
-      await mouvementerStock(supabase, p.id, type, q, String(f.get("motif") || "") || undefined, String(f.get("reference") || "") || undefined);
+      await mouvementerStock(supabase, p.id, type, q, String(f.get("motif") || "") || undefined, String(f.get("reference") || "") || undefined,
+        multiEmplacements ? emplacement : null);
       await onFait();
     } catch (err) {
       setErreur((err as Error).message);
@@ -141,9 +158,10 @@ function FormMouvement({ produit: p, typeInitial, onFait }: {
       <Segments options={[{ valeur: "entree", libelle: "Entrée" }, { valeur: "sortie", libelle: "Sortie" }, { valeur: "ajustement", libelle: "Ajustement" }]}
         valeur={type} onChange={setType} />
       {erreur && <Alerte>{erreur}</Alerte>}
+      <ChoixEmplacement valeur={emplacement} onChange={setEmplacement} />
       <Champ libelle={type === "ajustement" ? `Quantité réelle en stock (${p.unite})` : `Quantité (${p.unite})`} value={quantite}
         onChange={(e) => setQuantite(e.target.value)} inputMode="decimal" autoFocus required />
-      <p className="text-sm text-muted">Stock : {formaterQuantite(p.quantite)} → <strong className={apres != null && apres < 0 ? "text-danger" : ""}>{apres == null ? "—" : formaterQuantite(apres)}</strong></p>
+      <p className="text-sm text-muted">Stock : {formaterQuantite(stock)} → <strong className={apres != null && apres < 0 ? "text-danger" : ""}>{apres == null ? "—" : formaterQuantite(apres)}</strong></p>
       <Champ libelle="Motif" name="motif" placeholder="Casse, réapprovisionnement, comptage…" />
       <Champ libelle="Référence" name="reference" />
       <Bouton type="submit" chargement={chargement}>Enregistrer</Bouton>

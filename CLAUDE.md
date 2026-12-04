@@ -50,8 +50,8 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   paramètres d'URL (`?id=`) lus dans un `<Suspense>`. Les layouts `(public)` et `(espace)` sont des fichiers
   serveur (`export const instant = false`) qui enveloppent `components/cadre-*.tsx`.
   ⚠️ Next.js 16 diffère des versions connues : lire `node_modules/next/dist/docs/` avant d'utiliser une API.
-- Hors périmètre actuel (ne pas réintroduire sans demande) : multi-emplacements, gestion d'équipe et journal
-  d'activité. La table `membres_equipe` existe mais chaque compte est seul dans son équipe.
+- Hors périmètre actuel (ne pas réintroduire sans demande) : gestion d'équipe et journal d'activité.
+  La table `membres_equipe` existe mais chaque compte est seul dans son équipe.
 - `supabase/migrations` : schéma SQL. `supabase/tests` : tests PGlite (`outils.mjs` imite Supabase).
 - `legacy/` : ancien code base44 (référence fonctionnelle, ne pas modifier, ne pas importer).
 
@@ -63,8 +63,16 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
 - Tout mouvement de stock passe par `prive.mouvementer(…)` : verrouille le produit, met à jour `produits.quantite`,
   refuse le stock négatif seulement si `parametres.autoriser_stock_negatif` est désactivé (autorisé par défaut),
   synchronise `alertes_stock`, écrit `mouvements_stock` (inaltérable).
+- **Emplacements** (boutiques, dépôts, entrepôts ; repris de Facturall) : `emplacements` (un principal par équipe, créé
+  d'office), `stocks_emplacement` (quantité par produit et emplacement, écrite seulement par `prive.mouvementer`).
+  `produits.quantite` reste le TOTAL (listes, alertes, import, PDF). `prive.mouvementer(…, p_emplacement)` : null =
+  principal ; l'ajustement fixe la quantité de l'emplacement ; refus de stock négatif évalué dans l'emplacement.
+  `documents`, `achats`, `inventaires` ont un `emplacement_id` (null = principal) ; RPC `choisir_emplacement_document`,
+  `transferer_stock` (TR-AAAA-NNNN), `definir_emplacement_principal`. Interface : choix d'emplacement affichés
+  seulement à partir de deux emplacements actifs (`multiEmplacements` de `useEquipe`) ; emplacement courant
+  mémorisé sur l'appareil. Import de produits : quantités dans le principal.
 - Le stock d'une facture est rapproché par `prive.synchroniser_stock_document` (idempotent :
-  delta = requis − déjà déduit par produit, d'après les mouvements liés au document). Requis = lignes si la
+  delta = requis − déjà déduit par produit et emplacement, d'après les mouvements liés au document). Requis = lignes si la
   facture est émise ou payée, 0 sinon (annulation = réinjection).
 - Les règles de calcul dupliquées côté client (taxe : `packages/core/src/taxe.ts`, numéros : `numeros.ts`)
   doivent rester identiques au SQL ; `tests/regles.test.ts` reprend les cas de `ventes.test.mjs`.

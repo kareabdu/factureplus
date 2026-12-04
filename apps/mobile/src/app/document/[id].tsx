@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Badge, Bouton, BoutonIcone, Carte, ChargementPlein, Ecran, ErreurChargement, Info, LigneListe, Section } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
+import { useNomEmplacement } from '@/components/emplacements';
 import { useEquipe } from '@/lib/espace';
 import { envoyerSurWhatsApp, imprimer, partagerPdf, prechargerPdf } from '@/lib/pdf';
 import { supabase } from '@/lib/supabase';
@@ -18,7 +19,8 @@ import { supabase } from '@/lib/supabase';
 /** Document validé : consultation, règlements, PDF, BL, conversion, annulation. */
 export default function VoirDocument() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { parametres } = useEquipe();
+  const { parametres, multiEmplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const m = (v: number) => formaterMontant(v, symbole);
   const [occupe, setOccupe] = useState<string | null>(null);
@@ -151,6 +153,7 @@ export default function VoirDocument() {
         )}
 
         {d.type === 'bl' && d.livreur && <Carte><Info libelle="Livreur" valeur={d.livreur} /></Carte>}
+        {d.type === 'facture' && multiEmplacements && <Carte><Info libelle="Emplacement" valeur={nomEmplacement(d.emplacement_id)} /></Carte>}
         {d.source_id && (
           <LigneListe icone="document" titre={d.type === 'bl' ? 'Facture d’origine' : 'Proforma d’origine'} onPress={() => router.push(`/document/${d.source_id}`)} />
         )}

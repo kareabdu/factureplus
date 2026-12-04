@@ -1,4 +1,6 @@
-import { estStockBas, formaterMontant, formaterQuantite, listerCategories, listerProduits, produitParCodeBarres, type Produit } from '@factureplus/core';
+import {
+  estStockBas, formaterMontant, formaterQuantite, listerCategories, listerProduits, produitParCodeBarres, stocksDeLEmplacement, type Produit,
+} from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
@@ -6,6 +8,7 @@ import { useCallback, useDeferredValue, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -33,7 +36,13 @@ export default function Produits() {
     [equipeId, r, filtre, categorie],
   );
   const categories = useDonnees(() => listerCategories(supabase, equipeId), [equipeId]);
-  useFocusEffect(useCallback(() => { void recharger(); }, [recharger]));
+  // Emplacement choisi : quantités de cet emplacement (sinon le total de l'entreprise)
+  const [emplacement, setEmplacement] = useState<string | null>(null);
+  const stocks = useDonnees(() => (emplacement ? stocksDeLEmplacement(supabase, emplacement) : Promise.resolve(null)), [emplacement]);
+  const ici = stocks.donnees;
+  const produits = (donnees ?? []).map((p) => (emplacement && ici ? { ...p, quantite: ici.get(p.id) ?? 0 } : p));
+  const rechargerStocks = stocks.recharger;
+  useFocusEffect(useCallback(() => { void recharger(); void rechargerStocks(); }, [recharger, rechargerStocks]));
 
   async function scanner() {
     const code = await scannerCode('Scanner un produit');
@@ -53,7 +62,7 @@ export default function Produits() {
     <ThemedView style={{ flex: 1 }}>
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <FlatList
-          data={donnees ?? []}
+          data={produits}
           keyExtractor={(p) => p.id}
           contentContainerStyle={[styles.liste, { paddingBottom: 120 + margeOnglets }]}
           keyboardShouldPersistTaps="handled"
@@ -65,6 +74,7 @@ export default function Produits() {
               <ThemedText type="subtitle">Produits</ThemedText>
               <Recherche valeur={recherche} onChange={setRecherche} placeholder="Nom, référence, code-barres…" onScanner={scanner} />
               <Pastilles options={[{ code: 'tous', libelle: 'Tous' }, { code: 'bas', libelle: 'Stock bas' }]} valeur={filtre} onChange={setFiltre} />
+              <ChoixEmplacement libelle="" tous valeur={emplacement} onChange={setEmplacement} />
               {(categories.donnees?.length ?? 0) > 0 && (
                 <Pastilles options={[{ code: 'toutes', libelle: 'Toutes catégories' }, ...(categories.donnees ?? []).map((c) => ({ code: c.id, libelle: c.nom }))]}
                   valeur={categorie} onChange={setCategorie} />

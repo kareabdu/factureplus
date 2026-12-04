@@ -1,9 +1,10 @@
 "use client";
 
-import { estStockBas, formaterMontant, formaterQuantite, listerCategories, listerProduits } from "@factureplus/core";
+import { estStockBas, formaterMontant, formaterQuantite, listerCategories, listerProduits, stocksDeLEmplacement } from "@factureplus/core";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useDeferredValue, useState } from "react";
 
+import { ChoixEmplacement } from "@/components/emplacements";
 import { ExportProduits, ImportProduits } from "@/components/tableur-produits";
 import { Alerte, Badge, Carte, Chargement, EnTetePage, LienBouton, Liste, Recherche, Segments, Tableau, Vide } from "@/components/ui";
 import { useDonnees, useEquipe } from "@/lib/espace";
@@ -14,8 +15,11 @@ export default function PageProduits() {
 }
 
 function Produits() {
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, multiEmplacements } = useEquipe();
   const router = useRouter();
+  // Emplacement choisi : quantités de cet emplacement (sinon le total de l'entreprise)
+  const [emplacement, setEmplacement] = useState<string | null>(null);
+  const stocks = useDonnees(() => (emplacement ? stocksDeLEmplacement(supabase, emplacement) : Promise.resolve(null)), [emplacement]);
   const params = useSearchParams();
   const [recherche, setRecherche] = useState("");
   const [filtre, setFiltre] = useState<"tous" | "bas" | "inactifs">(params.get("filtre") === "bas" ? "bas" : "tous");
@@ -28,7 +32,9 @@ function Produits() {
     [equipeId, r, filtre, categorie],
   );
   const categories = useDonnees(() => listerCategories(supabase, equipeId), [equipeId]);
-  const produits = filtre === "inactifs" ? (donnees ?? []).filter((p) => !p.actif) : donnees ?? [];
+  const ici = stocks.donnees;
+  const produits = (filtre === "inactifs" ? (donnees ?? []).filter((p) => !p.actif) : donnees ?? [])
+    .map((p) => (emplacement && ici ? { ...p, quantite: ici.get(p.id) ?? 0 } : p));
   const valeur = produits.reduce((s, p) => s + p.quantite * p.prix_achat, 0);
 
   return (
@@ -45,6 +51,7 @@ function Produits() {
         <Recherche valeur={recherche} onChange={setRecherche} placeholder="Nom, référence, code-barres…" className="min-w-64 flex-1" />
         <Segments options={[{ valeur: "tous", libelle: "Actifs" }, { valeur: "bas", libelle: "Stock bas" }, { valeur: "inactifs", libelle: "Désactivés" }]}
           valeur={filtre} onChange={setFiltre} libelle="Filtre" />
+        <ChoixEmplacement libelle="" tous valeur={emplacement} onChange={setEmplacement} className="w-auto" />
         {(categories.donnees?.length ?? 0) > 0 && (
           <Liste value={categorie} onChange={(e) => setCategorie(e.target.value)} className="w-auto" aria-label="Catégorie">
             <option value="">Toutes catégories</option>
@@ -55,7 +62,7 @@ function Produits() {
       {erreur && <Alerte>{erreur}</Alerte>}
       <Carte sansMarge>
         <Tableau
-          entetes={[{ libelle: "Produit" }, { libelle: "Référence" }, { libelle: "Prix de vente", droite: true }, { libelle: "Prix d'achat", droite: true }, { libelle: "Stock", droite: true }]}
+          entetes={[{ libelle: "Produit" }, { libelle: "Référence" }, { libelle: "Prix de vente", droite: true }, { libelle: "Prix d'achat", droite: true }, { libelle: emplacement && multiEmplacements ? "Stock (emplacement)" : "Stock", droite: true }]}
           vide={!chargement && produits.length === 0 ? <Vide icone="produits" titre="Aucun produit" texte={recherche ? undefined : "Ajoutez votre premier produit."} /> : undefined}>
           {produits.map((p) => (
             <tr key={p.id} onClick={() => router.push(`/produits/fiche?id=${p.id}`)} className="cursor-pointer hover:bg-surface-retrait">

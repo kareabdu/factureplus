@@ -11,6 +11,7 @@ import { Alerte, Bouton, BoutonIcone, Carte, Champ, ChampMontant, ChargementPlei
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
+import { ChoixEmplacement } from '@/components/emplacements';
 import { useEquipe } from '@/lib/espace';
 import { choisirFournisseur, choisirProduit } from '@/lib/selection';
 import { supabase } from '@/lib/supabase';
@@ -22,12 +23,14 @@ const MODES: ModePaiement[] = ['especes', 'wave', 'orange_money', 'virement', 'c
 export default function EditerAchat() {
   // produit_id : nouvel achat de ce produit (action rapide de la fiche produit)
   const params = useLocalSearchParams<{ id?: string; produit_id?: string }>();
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, emplacementCourant } = useEquipe();
   const theme = useTheme();
   const reveler = useRevelerAuFocus();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const [id, setId] = useState<string | null>(params.id ?? null);
-  const [entete, setEntete] = useState<EnteteAchat>({ fournisseur_nom: '', mode_paiement: 'especes', date: new Date().toISOString().slice(0, 10) });
+  const [entete, setEntete] = useState<EnteteAchat>({
+    fournisseur_nom: '', mode_paiement: 'especes', date: new Date().toISOString().slice(0, 10), emplacement_id: emplacementCourant?.id ?? null,
+  });
   const [lignes, setLignes] = useState<Ligne[]>([]);
   const [paye, setPaye] = useState<number | null>(null);
   const [pret, setPret] = useState(!params.id);
@@ -41,7 +44,7 @@ export default function EditerAchat() {
       if (!actif) return;
       if (a.statut !== 'brouillon') return router.replace(`/achat/${a.id}`);
       setEntete({ fournisseur_id: a.fournisseur_id, fournisseur_nom: a.fournisseur_nom, date: a.date, mode_paiement: a.mode_paiement,
-        reference_fournisseur: a.reference_fournisseur, notes: a.notes });
+        reference_fournisseur: a.reference_fournisseur, notes: a.notes, emplacement_id: a.emplacement_id });
       setPaye(a.montant_paye || null);
       setLignes(l.map((x) => ({ ...x, nom: x.produits?.nom ?? '', unite: x.produits?.unite ?? '' })));
       setPret(true);
@@ -130,6 +133,8 @@ export default function EditerAchat() {
             : <Bouton titre="Choisir un fournisseur" icone="fournisseur" variante="secondaire" onPress={fournisseur} />}
           <Champ libelle="N° de facture fournisseur (facultatif)" value={entete.reference_fournisseur ?? ''}
             onChangeText={(reference_fournisseur) => setEntete((e) => ({ ...e, reference_fournisseur }))} />
+          <ChoixEmplacement libelle="Emplacement de réception" valeur={entete.emplacement_id ?? null}
+            onChange={(emplacement_id) => setEntete((e) => ({ ...e, emplacement_id }))} />
         </Section>
 
         <Section titre={`Produits reçus (${lignes.length})`}>

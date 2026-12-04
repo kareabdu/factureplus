@@ -5,12 +5,14 @@ import { useState } from 'react';
 
 import { Badge, Bouton, Carte, ChargementPlein, Ecran, ErreurChargement, Info, LigneListe, Section } from '@/components/ui';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
+import { useNomEmplacement } from '@/components/emplacements';
 import { useEquipe } from '@/lib/espace';
 import { supabase } from '@/lib/supabase';
 
 export default function VoirAchat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { parametres } = useEquipe();
+  const { parametres, multiEmplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const { donnees, erreur, recharger } = useDonnees(() => chargerAchat(supabase, id), [id]);
   const [occupe, setOccupe] = useState(false);
@@ -41,6 +43,7 @@ export default function VoirAchat() {
           <Info libelle="Fournisseur" valeur={a.fournisseur_nom || '—'} fort />
           <Info libelle="Date" valeur={new Date(`${a.date}T00:00:00`).toLocaleDateString('fr-FR')} />
           {a.reference_fournisseur && <Info libelle="Facture fournisseur" valeur={a.reference_fournisseur} />}
+          {multiEmplacements && <Info libelle="Emplacement" valeur={nomEmplacement(a.emplacement_id)} />}
           <Info libelle="Statut" valeur={<Badge libelle={LIBELLES_STATUT_ACHAT[a.statut]} ton={a.statut === 'recu' ? 'succes' : 'danger'} />} />
         </Carte>
         <Carte>

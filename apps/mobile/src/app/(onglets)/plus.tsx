@@ -15,7 +15,7 @@ import { useThemeApp } from '@/lib/theme';
 
 export default function Plus() {
   const { deconnecter, email } = useSession();
-  const { equipeId, parametres, abonnement, estAdmin, rafraichir } = useEquipe();
+  const { equipeId, parametres, abonnement, estAdmin, rafraichir, emplacements, multiEmplacements } = useEquipe();
   const { preference, changerPreference } = useThemeApp();
   const notifications = usePreferenceNotifications();
   const installer = useInstallation();
@@ -27,6 +27,9 @@ export default function Plus() {
       <Section titre="Stock">
         <LigneListe icone="mouvements" titre="Mouvements de stock" sousTitre="Entrées, sorties, ajustements" onPress={() => router.push('/mouvements')} />
         <LigneListe icone="inventaire" titre="Inventaires" sousTitre="Compter le stock et corriger les écarts" onPress={() => router.push('/inventaires')} />
+        {multiEmplacements && <LigneListe icone="transfert" titre="Transferts" sousTitre="Déplacer du stock entre emplacements" onPress={() => router.push('/transferts')} />}
+        <LigneListe icone="emplacement" titre="Emplacements" sousTitre={multiEmplacements ? `${emplacements.filter((e) => e.actif).length} emplacements` : 'Boutiques, dépôts, entrepôts'}
+          onPress={() => router.push('/emplacements')} />
         <LigneListe icone="alerte" titre="Alertes de stock" onPress={() => router.push('/alertes')} />
         <LigneListe icone="categorie" titre="Catégories" onPress={() => router.push('/categories')} />
         <LigneListe icone="tableur" titre="Importer / exporter les produits" sousTitre="Fichier Excel ou CSV" onPress={() => router.push('/import-export')} />

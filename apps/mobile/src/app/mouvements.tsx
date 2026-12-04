@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 
+import { ChoixEmplacement, useNomEmplacement } from '@/components/emplacements';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ErreurChargement, LigneListe, Pastilles, Vide } from '@/components/ui';
@@ -12,11 +13,13 @@ import { useEquipe } from '@/lib/espace';
 import { supabase } from '@/lib/supabase';
 
 export default function Mouvements() {
-  const { equipeId } = useEquipe();
+  const { equipeId, multiEmplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const [type, setType] = useState<TypeMouvement | 'tous'>('tous');
+  const [emplacement, setEmplacement] = useState<string | null>(null);
   const { donnees, chargement, erreur, recharger } = useDonnees(
-    () => listerMouvements(supabase, equipeId, { limite: 200, type: type === 'tous' ? undefined : type }),
-    [equipeId, type],
+    () => listerMouvements(supabase, equipeId, { limite: 200, type: type === 'tous' ? undefined : type, emplacementId: emplacement ?? undefined }),
+    [equipeId, type, emplacement],
   );
 
   return (
@@ -31,6 +34,7 @@ export default function Mouvements() {
           <View style={{ gap: Spacing.two, marginBottom: Spacing.two }}>
             <Pastilles options={[{ code: 'tous', libelle: 'Tous' }, { code: 'entree', libelle: 'Entrées' }, { code: 'sortie', libelle: 'Sorties' }, { code: 'ajustement', libelle: 'Ajustements' }]}
               valeur={type} onChange={setType} />
+            <ChoixEmplacement libelle="" tous valeur={emplacement} onChange={setEmplacement} />
             {erreur && <ErreurChargement message={erreur} reessayer={recharger} />}
           </View>
         }
@@ -38,10 +42,10 @@ export default function Mouvements() {
         renderItem={({ item: m }) => (
           <LigneListe
             titre={m.produits?.nom ?? 'Produit'}
-            sousTitre={`${LIBELLES_MOUVEMENT[m.type]}${m.motif ? ` · ${m.motif}` : ''} · ${new Date(m.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`}
+            sousTitre={`${LIBELLES_MOUVEMENT[m.type]}${m.motif ? ` · ${m.motif}` : ''}${multiEmplacements ? ` · ${nomEmplacement(m.emplacement_id)}` : ''} · ${new Date(m.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`}
             droite={`${m.variation > 0 ? '+' : ''}${formaterQuantite(m.variation)}`}
             sousDroite={<ThemedText type="small" themeColor="textSecondary">{m.reference ?? `→ ${formaterQuantite(m.quantite_apres)}`}</ThemedText>}
-            onPress={() => router.push(`/produit/${m.produit_id}`)}
+            onPress={() => router.push(m.transfert_id ? `/transfert/${m.transfert_id}` : `/produit/${m.produit_id}`)}
           />
         )}
       />

@@ -1,6 +1,5 @@
 import {
-  chargerProduit, estStockBas, formaterMontant, formaterQuantite, LIBELLES_MOUVEMENT, listerCategories, listerMouvements,
-  modifierProduit, supprimerProduit,
+  chargerProduit, estStockBas, formaterMontant, formaterQuantite, LIBELLES_MOUVEMENT, listerCategories, listerMouvements, modifierProduit, stocksDuProduit, supprimerProduit,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { Image } from 'expo-image';
@@ -15,23 +14,26 @@ import {
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmer, signalerErreur } from '@/lib/confirmer';
+import { useNomEmplacement } from '@/components/emplacements';
 import { useEquipe } from '@/lib/espace';
 import { supabase } from '@/lib/supabase';
 
 export default function FicheProduit() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacements } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const theme = useTheme();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const { donnees, erreur, recharger } = useDonnees(
-    () => Promise.all([chargerProduit(supabase, id), listerMouvements(supabase, equipeId, { produitId: id, limite: 30 }), listerCategories(supabase, equipeId)]),
+    () => Promise.all([chargerProduit(supabase, id), listerMouvements(supabase, equipeId, { produitId: id, limite: 30 }), listerCategories(supabase, equipeId),
+      stocksDuProduit(supabase, id)]),
     [id, equipeId],
   );
   useFocusEffect(useCallback(() => { void recharger(); }, [recharger]));
 
   if (erreur && !donnees) return <Ecran enTete><ErreurChargement message={erreur} reessayer={recharger} /></Ecran>;
   if (!donnees) return <ChargementPlein />;
-  const [p, mouvements, categories] = donnees;
+  const [p, mouvements, categories, parEmplacement] = donnees;
   const categorie = categories.find((c) => c.id === p.categorie_id);
   const marge = p.prix_vente - p.prix_achat;
 
@@ -82,6 +84,9 @@ export default function FicheProduit() {
             {p.quantite === 0 ? <Badge libelle="Rupture" ton="danger" /> : estStockBas(p) ? <Badge libelle="Stock bas" ton="attention" /> : null}
           </View>
           {p.seuil_alerte > 0 && <ThemedText type="small" themeColor="textSecondary">Alerte à {formaterQuantite(p.seuil_alerte)} {p.unite}</ThemedText>}
+          {multiEmplacements && emplacements.filter((e) => e.actif || (parEmplacement.get(e.id) ?? 0) !== 0).map((e) => (
+            <Info key={e.id} libelle={e.nom} valeur={`${formaterQuantite(parEmplacement.get(e.id) ?? 0)} ${p.unite}`} />
+          ))}
           {/* Action principale : réapprovisionner par un achat (coût d'achat et stock mis à jour ensemble) */}
           <View style={{ marginTop: Spacing.two }}>
             <Bouton titre="Nouvel achat" icone="achats"
@@ -110,7 +115,7 @@ export default function FicheProduit() {
           {mouvements.map((m) => (
             <LigneListe key={m.id}
               titre={`${LIBELLES_MOUVEMENT[m.type]}${m.motif ? ` · ${m.motif}` : ''}`}
-              sousTitre={`${new Date(m.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${m.reference ? ` · ${m.reference}` : ''}`}
+              sousTitre={`${new Date(m.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${multiEmplacements ? ` · ${nomEmplacement(m.emplacement_id)}` : ''}${m.reference ? ` · ${m.reference}` : ''}`}
               droite={`${m.variation > 0 ? '+' : ''}${formaterQuantite(m.variation)}`}
               sousDroite={<ThemedText type="small" themeColor="textSecondary">→ {formaterQuantite(m.quantite_apres)}</ThemedText>}
               onPress={m.document_id ? () => router.push(`/document/${m.document_id}`) : m.achat_id ? () => router.push(`/achat/${m.achat_id}`) : undefined}

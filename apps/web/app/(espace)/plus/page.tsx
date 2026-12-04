@@ -3,7 +3,7 @@
 import { LIBELLES_ETATS_ACCES } from "@factureplus/core";
 import Link from "next/link";
 
-import { SECTION_ADMIN, SECTIONS, THEMES, useThemeWeb } from "@/components/barre-laterale";
+import { sectionsNavigation, THEMES, useThemeWeb } from "@/components/barre-laterale";
 import { CLE_VERSION_SITE } from "@/components/redirection-mobile";
 import { Icone, type NomIcone } from "@/components/icones";
 import { useEquipe, useSession } from "@/lib/espace";
@@ -17,9 +17,9 @@ const ONGLETS = ["/tableau-de-bord", "/produits", "/ventes"];
  */
 export default function PagePlus() {
   const { deconnecter, email } = useSession();
-  const { parametres, abonnement, estAdmin } = useEquipe();
+  const { parametres, abonnement, estAdmin, multiEmplacements } = useEquipe();
   const { theme, changerTheme } = useThemeWeb();
-  const sections = (estAdmin ? [...SECTIONS, SECTION_ADMIN] : SECTIONS)
+  const sections = sectionsNavigation(estAdmin, multiEmplacements)
     .map((s) => ({ ...s, titre: s.titre ?? "Achats et dépenses", liens: s.liens.filter((l) => !ONGLETS.includes(l.href)) }))
     .filter((s) => s.liens.length);
 

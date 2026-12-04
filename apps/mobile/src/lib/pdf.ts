@@ -2,11 +2,12 @@ import { chargerDocument, htmlDocument, LIBELLES_TYPE_DOCUMENT, lienPdfDocument,
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { Linking, Platform } from 'react-native';
+import { Linking } from 'react-native';
 
 import { confirmer } from '@/lib/confirmer';
 import { supabase } from '@/lib/supabase';
 
+// Version navigateur (/app) : pdf.web.ts (vrai PDF généré dans la page)
 async function html(documentId: string, parametres: Parametres) {
   const { document, lignes, reglements } = await chargerDocument(supabase, documentId);
   return { document, contenu: htmlDocument({ document, lignes, reglements, parametres }) };
@@ -32,7 +33,6 @@ async function pdfNomme(document: Parameters<typeof nomFichierDocument>[0], cont
 /** Génère le PDF et ouvre la feuille de partage (WhatsApp, e-mail, enregistrement…). */
 export async function partagerPdf(documentId: string, parametres: Parametres) {
   const { document, contenu } = await html(documentId, parametres);
-  if (Platform.OS === 'web') return Print.printAsync({ html: contenu });
   const uri = await pdfNomme(document, contenu);
   await Sharing.shareAsync(uri, {
     mimeType: 'application/pdf',
@@ -61,7 +61,6 @@ export async function envoyerSurWhatsApp(documentId: string, parametres: Paramet
   if (!document.client_telephone) throw new Error('Le client n’a pas de numéro de téléphone.');
   let lien: string | null = null;
   try {
-    if (Platform.OS === 'web') throw new Error('La génération du PDF n’est disponible que sur téléphone.');
     const { uri } = await Print.printToFileAsync({ html: contenu });
     const fichier = await (await fetch(uri)).arrayBuffer();
     lien = await lienPdfDocument(supabase, document, fichier);
@@ -75,9 +74,8 @@ export async function envoyerSurWhatsApp(documentId: string, parametres: Paramet
 
 export { messagePartage };
 
-/** Convertit un HTML autonome en PDF nommé `nom.pdf` et ouvre la feuille de partage (web : impression). */
+/** Convertit un HTML autonome en PDF nommé `nom.pdf` et ouvre la feuille de partage. */
 export async function partagerHtmlEnPdf(html: string, nom: string) {
-  if (Platform.OS === 'web') return Print.printAsync({ html });
   const { uri } = await Print.printToFileAsync({ html });
   let chemin = uri;
   try {

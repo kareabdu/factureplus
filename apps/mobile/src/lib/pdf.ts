@@ -87,3 +87,6 @@ export async function partagerHtmlEnPdf(html: string, nom: string) {
   } catch { /* nom aléatoire conservé */ }
   await Sharing.shareAsync(chemin, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: nom });
 }
+
+/** Version navigateur seulement (pdf.web.ts) : préparation du PDF en arrière-plan. Application installée : rien. */
+export function prechargerPdf(_documentId: string) {}

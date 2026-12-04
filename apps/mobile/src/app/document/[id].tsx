@@ -12,7 +12,7 @@ import { Badge, Bouton, BoutonIcone, Carte, ChargementPlein, Ecran, ErreurCharge
 import { Spacing } from '@/constants/theme';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
 import { useEquipe } from '@/lib/espace';
-import { envoyerSurWhatsApp, imprimer, partagerPdf } from '@/lib/pdf';
+import { envoyerSurWhatsApp, imprimer, partagerPdf, prechargerPdf } from '@/lib/pdf';
 import { supabase } from '@/lib/supabase';
 
 /** Document validé : consultation, règlements, PDF, BL, conversion, annulation. */
@@ -24,6 +24,8 @@ export default function VoirDocument() {
   const [occupe, setOccupe] = useState<string | null>(null);
   const { donnees, erreur, recharger } = useDonnees(() => chargerDocument(supabase, id), [id]);
   useFocusEffect(useCallback(() => { void recharger(); }, [recharger]));
+  // Version navigateur : PDF préparé à l'affichage du document (partage immédiat) ; rien dans l'application installée
+  useFocusEffect(useCallback(() => { if (id) prechargerPdf(id); }, [id]));
 
   if (erreur && !donnees) return <Ecran enTete><ErreurChargement message={erreur} reessayer={recharger} /></Ecran>;
   if (!donnees || !parametres) return <ChargementPlein />;

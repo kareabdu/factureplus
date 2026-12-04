@@ -38,6 +38,13 @@ const TRACES = {
     </>
   ),
   transfert: <path d="M4 8h14M14.5 4.5 18 8l-3.5 3.5M20 16H6M9.5 12.5 6 16l3.5 3.5" />,
+  tresorerie: (
+    <>
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
+      <rect x="4" y="8" width="16" height="11" rx="2.5" />
+      <path d="M15.5 13.5h.01" />
+    </>
+  ),
   inventaire: (
     <>
       <rect x="4.5" y="3.5" width="15" height="17" rx="2" />

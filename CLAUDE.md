@@ -71,6 +71,13 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   `transferer_stock` (TR-AAAA-NNNN), `definir_emplacement_principal`. Interface : choix d'emplacement affichés
   seulement à partir de deux emplacements actifs (`multiEmplacements` de `useEquipe`) ; emplacement courant
   mémorisé sur l'appareil. Import de produits : quantités dans le principal.
+- **Trésorerie** (repris de Facturall, sans comptabilité) : `comptes_tresorerie` (Caisse, Wave, Orange Money, Banque créés
+  d'office par `prive.comptes_par_defaut`, solde initial, emplacement facultatif), `operations_tresorerie` (apports, retraits,
+  transferts, clôtures de caisse ; inaltérables, RPC `operation_tresorerie`, `transfert_tresorerie`, `cloturer_caisse`).
+  `reglements`, `depenses`, `achats` ont un `compte_id`, rempli d'après le mode par le déclencheur `prive.affecter_compte`
+  s'il n'est pas choisi (règle recopiée dans `regles-tresorerie.ts` : `compteDuMode`) ; crédit = aucun compte.
+  Soldes et mouvements calculés (`soldes_tresorerie`, `mouvements_tresorerie`) : encaissements des factures non annulées,
+  dépenses, achats réceptionnés payés, opérations. Web : page Trésorerie ; mobile : Plus › Trésorerie (`app/tresorerie/`).
 - Le stock d'une facture est rapproché par `prive.synchroniser_stock_document` (idempotent :
   delta = requis − déjà déduit par produit et emplacement, d'après les mouvements liés au document). Requis = lignes si la
   facture est émise ou payée, 0 sinon (annulation = réinjection).

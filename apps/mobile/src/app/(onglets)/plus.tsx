@@ -35,9 +35,10 @@ export default function Plus() {
         <LigneListe icone="tableur" titre="Importer / exporter les produits" sousTitre="Fichier Excel ou CSV" onPress={() => router.push('/import-export')} />
       </Section>
 
-      <Section titre="Achats et dépenses">
+      <Section titre="Achats, dépenses et trésorerie">
         <LigneListe icone="achats" titre="Achats fournisseurs" sousTitre="Réceptions de marchandises" onPress={() => router.push('/achats')} />
         <LigneListe icone="depense" titre="Dépenses" sousTitre="Loyer, salaires, transport…" onPress={() => router.push('/depenses')} />
+        <LigneListe icone="tresorerie" titre="Trésorerie" sousTitre="Caisse, Wave, Orange Money, banque" onPress={() => router.push('/tresorerie')} />
       </Section>
 
       <Section titre="Tiers">

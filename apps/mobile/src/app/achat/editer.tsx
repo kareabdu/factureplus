@@ -12,6 +12,7 @@ import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
 import { ChoixEmplacement } from '@/components/emplacements';
+import { ChoixCompte } from '@/components/tresorerie';
 import { useEquipe } from '@/lib/espace';
 import { choisirFournisseur, choisirProduit } from '@/lib/selection';
 import { supabase } from '@/lib/supabase';
@@ -44,7 +45,7 @@ export default function EditerAchat() {
       if (!actif) return;
       if (a.statut !== 'brouillon') return router.replace(`/achat/${a.id}`);
       setEntete({ fournisseur_id: a.fournisseur_id, fournisseur_nom: a.fournisseur_nom, date: a.date, mode_paiement: a.mode_paiement,
-        reference_fournisseur: a.reference_fournisseur, notes: a.notes, emplacement_id: a.emplacement_id });
+        reference_fournisseur: a.reference_fournisseur, notes: a.notes, emplacement_id: a.emplacement_id, compte_id: a.compte_id });
       setPaye(a.montant_paye || null);
       setLignes(l.map((x) => ({ ...x, nom: x.produits?.nom ?? '', unite: x.produits?.unite ?? '' })));
       setPret(true);
@@ -165,6 +166,8 @@ export default function EditerAchat() {
           valeur={entete.mode_paiement ?? 'especes'} onChange={(mode_paiement) => setEntete((e) => ({ ...e, mode_paiement }))} />
         <ChampMontant libelle="Montant payé" symbole={symbole} valeur={paye} onChange={setPaye}
           aide={entete.mode_paiement === 'credit' ? 'Acompte versé (laissez vide si rien n’est payé)' : 'Laissez vide si tout est payé'} />
+        <ChoixCompte mode={entete.mode_paiement ?? 'especes'} valeur={entete.compte_id ?? null} libelle="Compte débité"
+          onChange={(compte_id) => setEntete((e) => ({ ...e, compte_id }))} />
         <Champ libelle="Date" value={entete.date ?? ''} onChangeText={(date) => setEntete((e) => ({ ...e, date }))} placeholder="AAAA-MM-JJ" />
         <Champ libelle="Notes" value={entete.notes ?? ''} onChangeText={(notes) => setEntete((e) => ({ ...e, notes }))} multiline />
       </Ecran>

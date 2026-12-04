@@ -12,6 +12,7 @@ import { ChoixProduit, ChoixTiers } from "@/components/choix";
 import { Icone } from "@/components/icones";
 import { Alerte, Badge, Bouton, Carte, Champ, ChampMontant, Chargement, EnTetePage, Info, Liste, Tableau, Zone } from "@/components/ui";
 import { ChoixEmplacement, useNomEmplacement } from "@/components/emplacements";
+import { ChoixCompte } from "@/components/tresorerie";
 import { useDonnees, useEquipe } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
 
@@ -46,7 +47,7 @@ function Editeur({ achat: a, lignesInitiales }: { achat: Achat | null; lignesIni
   const { equipeId, parametres, emplacementCourant } = useEquipe();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [entete, setEntete] = useState<EnteteAchat>(() => a ? {
-    fournisseur_id: a.fournisseur_id, fournisseur_nom: a.fournisseur_nom, date: a.date, mode_paiement: a.mode_paiement,
+    fournisseur_id: a.fournisseur_id, fournisseur_nom: a.fournisseur_nom, date: a.date, mode_paiement: a.mode_paiement, compte_id: a.compte_id,
     reference_fournisseur: a.reference_fournisseur, notes: a.notes, emplacement_id: a.emplacement_id,
   } : { fournisseur_nom: "", mode_paiement: "especes", date: new Date().toISOString().slice(0, 10), emplacement_id: emplacementCourant?.id ?? null });
   const [lignes, setLignes] = useState<Ligne[]>(() => lignesInitiales.map((l) => ({ ...l, nom: l.produits?.nom ?? "", unite: l.produits?.unite ?? "" })));
@@ -131,6 +132,8 @@ function Editeur({ achat: a, lignesInitiales }: { achat: Achat | null; lignesIni
               </Liste>
               <ChampMontant libelle="Montant payé" symbole={parametres?.symbole_devise} valeur={paye} onChange={setPaye}
                 aide={entete.mode_paiement === "credit" ? "Acompte versé" : "Vide = tout est payé"} />
+              <ChoixCompte mode={entete.mode_paiement ?? "especes"} valeur={entete.compte_id ?? null} libelle="Compte débité"
+                onChange={(id) => setEntete((x) => ({ ...x, compte_id: id }))} />
               <Zone libelle="Notes" value={entete.notes ?? ""} onChange={(e) => setEntete((x) => ({ ...x, notes: e.target.value }))} />
             </div>
           </Carte>

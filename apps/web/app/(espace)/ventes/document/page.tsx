@@ -13,6 +13,7 @@ import { Suspense, useRef, useState, type FormEvent } from "react";
 
 import { ChoixProduit, ChoixTiers } from "@/components/choix";
 import { ChoixEmplacement, useNomEmplacement } from "@/components/emplacements";
+import { ChoixCompte } from "@/components/tresorerie";
 import { Icone } from "@/components/icones";
 import { Alerte, Badge, Bouton, Carte, Champ, ChampMontant, Chargement, EnTetePage, Info, LienBouton, Liste, Modale, Tableau, Zone } from "@/components/ui";
 import { useDonnees, useEquipe } from "@/lib/espace";
@@ -368,6 +369,8 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
 function FormReglement({ document: d, reste, onFait }: { document: Document; reste: number; onFait: () => Promise<void> }) {
   const { parametres } = useEquipe();
   const [montant, setMontant] = useState<number | null>(reste);
+  const [mode, setMode] = useState<ModePaiement>("especes");
+  const [compte, setCompte] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
 
@@ -377,7 +380,7 @@ function FormReglement({ document: d, reste, onFait }: { document: Document; res
     if (!montant || montant <= 0) return setErreur("Montant invalide.");
     setChargement(true);
     try {
-      await enregistrerReglement(supabase, d.id, montant, f.get("mode") as ModePaiement, String(f.get("date")) || undefined, String(f.get("reference") || "") || undefined);
+      await enregistrerReglement(supabase, d.id, montant, mode, String(f.get("date")) || undefined, String(f.get("reference") || "") || undefined, compte);
       await onFait();
     } catch (err) {
       setErreur((err as Error).message);
@@ -390,9 +393,10 @@ function FormReglement({ document: d, reste, onFait }: { document: Document; res
       <p className="text-sm text-muted">Reste à payer : <strong className="montant text-foreground">{formaterMontant(reste, parametres?.symbole_devise)}</strong></p>
       {erreur && <Alerte>{erreur}</Alerte>}
       <ChampMontant libelle="Montant" symbole={parametres?.symbole_devise} valeur={montant} onChange={setMontant} requis />
-      <Liste libelle="Mode de paiement" name="mode" defaultValue="especes">
+      <Liste libelle="Mode de paiement" value={mode} onChange={(e) => setMode(e.target.value as ModePaiement)}>
         {MODES.map((c) => <option key={c} value={c}>{LIBELLES_MODE_PAIEMENT[c]}</option>)}
       </Liste>
+      <ChoixCompte mode={mode} valeur={compte} onChange={setCompte} libelle="Compte crédité" />
       <Champ libelle="Date" name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />
       <Champ libelle="Référence de transaction" name="reference" />
       <Bouton type="submit" chargement={chargement}>Enregistrer le règlement</Bouton>

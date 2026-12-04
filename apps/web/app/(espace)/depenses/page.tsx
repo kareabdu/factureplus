@@ -9,6 +9,7 @@ import {
 import { useDeferredValue, useState, type FormEvent } from "react";
 
 import { FiltresPeriode } from "@/components/filtres-periode";
+import { ChoixCompte } from "@/components/tresorerie";
 import {
   Alerte, Bouton, Carte, Champ, ChampMontant, EnTetePage, Indicateur, Liste, Modale, Recherche, Tableau, Vide, Zone,
 } from "@/components/ui";
@@ -126,6 +127,8 @@ function FormulaireDepense({ depense: d, equipeId, symbole, onFin }: {
   depense: Depense | null; equipeId: string; symbole?: string; onFin: () => Promise<void>;
 }) {
   const [montant, setMontant] = useState<number | null>(d?.montant ?? null);
+  const [moyen, setMoyen] = useState<MoyenDepense | null>(d ? d.moyen_paiement : "especes");
+  const [compte, setCompte] = useState<string | null>(d?.compte_id ?? null);
   const [fichier, setFichier] = useState<File | null>(null);
   const [retirerRecu, setRetirerRecu] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -145,7 +148,8 @@ function FormulaireDepense({ depense: d, equipeId, symbole, onFin }: {
         montant,
         date_depense: String(f.get("date_depense")) || aujourdhui(),
         categorie: String(f.get("categorie")) as CategorieDepense,
-        moyen_paiement: (String(f.get("moyen_paiement")) || null) as MoyenDepense | null,
+        moyen_paiement: moyen,
+        compte_id: compte,
         description: String(f.get("description") ?? "").trim() || null,
         recu_chemin,
       };
@@ -181,9 +185,12 @@ function FormulaireDepense({ depense: d, equipeId, symbole, onFin }: {
           {CATEGORIES_DEPENSE.map((c) => <option key={c.code} value={c.code}>{c.libelle}</option>)}
         </Liste>
       </div>
-      <Liste libelle="Payé par" name="moyen_paiement" defaultValue={d?.moyen_paiement ?? "especes"}>
-        {MOYENS_DEPENSE.map((x) => <option key={x.code} value={x.code}>{x.libelle}</option>)}
-      </Liste>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Liste libelle="Payé par" value={moyen ?? ""} onChange={(e) => setMoyen((e.target.value || null) as MoyenDepense | null)}>
+          {MOYENS_DEPENSE.map((x) => <option key={x.code} value={x.code}>{x.libelle}</option>)}
+        </Liste>
+        <ChoixCompte mode={moyen} valeur={compte} onChange={setCompte} libelle="Compte débité" />
+      </div>
       <Zone libelle="Description" name="description" defaultValue={d?.description ?? ""} />
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="font-medium">Reçu (photo ou PDF)</span>

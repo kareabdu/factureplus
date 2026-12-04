@@ -5,6 +5,7 @@ import { useDonnees } from '@factureplus/core/react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
+import { ChoixCompte } from '@/components/tresorerie';
 import { Alerte, Bouton, Carte, Champ, ChampMontant, ChargementPlein, Ecran, Info, Pastilles } from '@/components/ui';
 import { vibrerSucces } from '@/lib/confirmer';
 import { useEquipe } from '@/lib/espace';
@@ -20,6 +21,7 @@ export default function Reglement() {
   const [montant, setMontant] = useState<number | null>(null);
   const [mode, setMode] = useState<ModePaiement>('especes');
   const [reference, setReference] = useState('');
+  const [compte, setCompte] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(false);
 
@@ -34,7 +36,7 @@ export default function Reglement() {
     setErreur(null);
     setChargement(true);
     try {
-      await enregistrerReglement(supabase, d.id, aEncaisser, mode, undefined, reference.trim() || undefined);
+      await enregistrerReglement(supabase, d.id, aEncaisser, mode, undefined, reference.trim() || undefined, compte);
       vibrerSucces();
       router.back();
     } catch (e) {
@@ -53,6 +55,7 @@ export default function Reglement() {
       <ChampMontant libelle="Montant reçu" symbole={symbole} valeur={montant} onChange={setMontant}
         aide="Laissez vide pour encaisser la totalité" />
       <Pastilles libelle="Mode de paiement" options={MODES.map((c) => ({ code: c, libelle: LIBELLES_MODE_PAIEMENT[c] }))} valeur={mode} onChange={setMode} />
+      <ChoixCompte mode={mode} valeur={compte} onChange={setCompte} libelle="Compte crédité" />
       {mode !== 'especes' && <Champ libelle="Référence de transaction" value={reference} onChangeText={setReference} autoCapitalize="characters" />}
     </Ecran>
   );

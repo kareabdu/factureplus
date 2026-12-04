@@ -13,10 +13,12 @@ export interface Depense {
   moyen_paiement: MoyenDepense | null;
   description: string | null;
   recu_chemin: string | null;
+  /** Compte de trésorerie débité (null : d'après le moyen de paiement) */
+  compte_id?: string | null;
   created_at: string;
 }
 
-export type SaisieDepense = Pick<Depense, "commercant" | "montant" | "date_depense" | "categorie" | "moyen_paiement" | "description" | "recu_chemin">;
+export type SaisieDepense = Pick<Depense, "commercant" | "montant" | "date_depense" | "categorie" | "moyen_paiement" | "description" | "recu_chemin" | "compte_id">;
 
 export const CATEGORIES_DEPENSE: { code: CategorieDepense; libelle: string }[] = [
   { code: "loyer", libelle: "Loyer" },

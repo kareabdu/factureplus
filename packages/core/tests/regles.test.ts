@@ -205,3 +205,17 @@ test("mise à jour de l'app : comparaison des numéros de version", async () => 
   assert.equal(versionPlusRecente("1.0.1", "1.0.1"), false);
   assert.equal(versionPlusRecente("1.0.0", "1.0.1"), false);
 });
+
+test("trésorerie : compte proposé pour un mode de paiement (même règle que le SQL)", async () => {
+  const { compteDuMode, typeCompteDuMode } = await import("../src/regles-tresorerie.ts");
+  const c = (id: string, type: string, created_at: string, actif = true) =>
+    ({ id, equipe_id: "e", nom: id, type, emplacement_id: null, solde_initial: 0, actif, created_at }) as never;
+  const comptes = [c("caisse", "especes", "2026-01-01"), c("wave", "wave", "2026-01-01"), c("banque", "banque", "2026-01-01"),
+    c("caisse2", "especes", "2026-02-01")];
+  assert.equal(typeCompteDuMode("cheque"), "banque");
+  assert.equal(typeCompteDuMode("credit"), null);
+  assert.equal(compteDuMode(comptes, "especes")?.id, "caisse");
+  assert.equal(compteDuMode(comptes, "virement")?.id, "banque");
+  assert.equal(compteDuMode(comptes, "orange_money")?.id, "caisse"); // pas de compte Orange Money : la caisse
+  assert.equal(compteDuMode(comptes, "credit"), null);
+});

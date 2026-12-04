@@ -89,9 +89,11 @@ export async function creerBonLivraison(sb: SupabaseClient, factureId: string, l
 
 export async function enregistrerReglement(
   sb: SupabaseClient, documentId: string, montant: number, mode: ModePaiement, date?: string, reference?: string,
+  compteId?: string | null,
 ): Promise<string> {
   return verifier(await sb.rpc("enregistrer_reglement", {
     p_document: documentId, p_montant: montant, p_mode: mode, p_date: date ?? null, p_reference: reference ?? null,
+    p_compte: compteId ?? null,
   }));
 }
 

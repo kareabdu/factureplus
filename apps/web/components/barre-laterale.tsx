@@ -16,6 +16,7 @@ export const SECTIONS: { titre?: string; liens: { href: string; libelle: string;
     { href: "/ventes", libelle: "Ventes", icone: "ventes" },
     { href: "/achats", libelle: "Achats", icone: "achats" },
     { href: "/depenses", libelle: "Dépenses", icone: "depenses" },
+    { href: "/tresorerie", libelle: "Trésorerie", icone: "tresorerie" },
   ] },
   { titre: "Stock", liens: [
     { href: "/stock/mouvements", libelle: "Mouvements", icone: "mouvements" },

@@ -12,6 +12,7 @@ import { Pressable, View } from 'react-native';
 import { ChampDate } from '@/components/champ-date';
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
+import { ChoixCompte } from '@/components/tresorerie';
 import { Alerte, Bouton, BoutonIcone, Champ, ChampMontant, ChargementPlein, Ecran, Pastilles } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,7 +40,7 @@ function Formulaire({ id, depense: d, lienRecu: lienInitial }: { id?: string; de
   const theme = useTheme();
   const [s, setS] = useState<SaisieDepense>(() => (d ? {
     commercant: d.commercant, montant: d.montant, date_depense: d.date_depense, categorie: d.categorie,
-    moyen_paiement: d.moyen_paiement, description: d.description, recu_chemin: d.recu_chemin,
+    moyen_paiement: d.moyen_paiement, description: d.description, recu_chemin: d.recu_chemin, compte_id: d.compte_id ?? null,
   } : {
     commercant: '', montant: 0, date_depense: versIso(new Date()), categorie: 'autre', moyen_paiement: 'especes',
     description: null, recu_chemin: null,
@@ -119,6 +120,7 @@ function Formulaire({ id, depense: d, lienRecu: lienInitial }: { id?: string; de
         <Pastilles libelle="Catégorie" options={CATEGORIES_DEPENSE} valeur={s.categorie} onChange={(categorie) => maj({ categorie })} />
         <Pastilles libelle="Payé par" options={MOYENS_DEPENSE} valeur={s.moyen_paiement ?? 'autre'}
           onChange={(moyen_paiement) => maj({ moyen_paiement })} />
+        <ChoixCompte mode={s.moyen_paiement} valeur={s.compte_id ?? null} onChange={(compte_id) => maj({ compte_id })} libelle="Compte débité" />
         <Champ libelle="Description" value={s.description ?? ''} onChangeText={(description) => maj({ description })} multiline />
 
         <View style={{ gap: Spacing.two }}>

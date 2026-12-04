@@ -249,6 +249,8 @@ export interface Reglement {
   mode: ModePaiement;
   date: string;
   reference: string | null;
+  /** Compte de trésorerie crédité (null : crédit) */
+  compte_id?: string | null;
   created_at: string;
 }
 
@@ -269,6 +271,8 @@ export interface Achat {
   notes: string | null;
   /** Emplacement de réception (null : principal) */
   emplacement_id: string | null;
+  /** Compte de trésorerie du paiement */
+  compte_id?: string | null;
   created_at: string;
 }
 
@@ -290,4 +294,6 @@ export interface EnteteAchat {
   notes?: string | null;
   /** Emplacement de réception (absent ou null : principal) */
   emplacement_id?: string | null;
+  /** Compte de trésorerie du paiement (absent : d'après le mode) */
+  compte_id?: string | null;
 }

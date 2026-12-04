@@ -3,6 +3,8 @@ packages:
   - "packages/*"
 
 allowBuilds:
+  # core-js (via jsPDF) : script d'installation publicitaire, inutile
+  core-js: false
   sharp: false
   unrs-resolver: false
 

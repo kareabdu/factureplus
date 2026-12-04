@@ -27,24 +27,14 @@ const dateFr = (iso: string) =>
 
 /** Objet et contenu HTML du rappel. */
 function message(r: Rappel): { objet: string; html: string } {
+  const quoi = r.etat === "essai" ? "votre essai gratuit" : "votre abonnement";
   const date = dateFr(r.fin);
-  const abonne = r.etat !== "essai";
-  // Abonnés payants : texte de renouvellement ; essai gratuit : invitation à s'abonner
-  const objet = abonne
-    ? r.type === "fin_proche"
-      ? `FacturePlus : votre abonnement se termine le ${date}`
-      : "FacturePlus : votre abonnement est arrivé à échéance"
-    : r.type === "fin_proche"
-      ? `FacturePlus : votre essai gratuit se termine le ${date}`
-      : "FacturePlus : votre essai gratuit est terminé";
-  const texte = abonne
-    ? r.type === "fin_proche"
-      ? `Merci de votre confiance ! Votre abonnement FacturePlus se termine le <strong>${date}</strong>.</p><p>Renouvelez-le dès maintenant pour continuer sans interruption : vos factures, vos clients et votre stock restent exactement comme ils sont.`
-      : `Votre abonnement FacturePlus a pris fin le <strong>${date}</strong>. Vos données sont conservées et restent consultables.</p><p>Renouvelez-le pour créer et modifier de nouveau vos factures et votre stock.`
-    : r.type === "fin_proche"
-      ? `Votre essai gratuit se termine le <strong>${date}</strong>. Pour continuer à créer vos factures, proformas et à gérer votre stock sans interruption, abonnez-vous depuis votre espace en ligne.`
-      : `Votre essai gratuit s'est terminé le <strong>${date}</strong>. Vos données sont conservées et restent consultables ; abonnez-vous pour pouvoir de nouveau créer et modifier vos documents.`;
-  const bouton = abonne ? "Renouveler mon abonnement" : "M'abonner (Wave ou Max It)";
+  const objet = r.type === "fin_proche"
+    ? `FacturePlus : ${quoi} se termine le ${date}`
+    : `FacturePlus : ${quoi} est terminé`;
+  const texte = r.type === "fin_proche"
+    ? `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} se termine le <strong>${date}</strong>. Pour continuer à créer vos factures, proformas et à gérer votre stock sans interruption, abonnez-vous depuis votre espace en ligne.`
+    : `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} s'est terminé le <strong>${date}</strong>. Vos données sont conservées et restent consultables ; abonnez-vous pour pouvoir de nouveau créer et modifier vos documents.`;
   const bonjour = r.nom?.trim() ? `Bonjour ${echapper(r.nom.trim())},` : "Bonjour,";
   const html = `<div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; color: #1f2933;">
   <div style="padding: 24px 0; text-align: center;">
@@ -54,7 +44,7 @@ function message(r: Rappel): { objet: string; html: string } {
   <p>${bonjour}</p>
   <p>${texte}</p>
   <p style="text-align: center; margin: 28px 0;">
-    <a href="${SITE}/abonnement" style="display: inline-block; background: #147A2E; color: #fff; text-decoration: none; font-weight: bold; padding: 14px 28px; border-radius: 12px;">${bouton}</a>
+    <a href="${SITE}/abonnement" style="display: inline-block; background: #147A2E; color: #fff; text-decoration: none; font-weight: bold; padding: 14px 28px; border-radius: 12px;">M'abonner (Wave ou Max It)</a>
   </p>
   <p>Mensuel ou annuel, paiement par Wave ou Orange Money (Max It) sur ${SITE.replace("https://", "")}. L'abonnement est valable aussitôt sur le site et dans l'application.</p>
   <p>Une question ? Écrivez-nous sur WhatsApp au +221 77 833 97 71 (français, wolof, anglais).</p>

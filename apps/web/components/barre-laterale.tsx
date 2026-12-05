@@ -13,6 +13,7 @@ export const SECTIONS: { titre?: string; liens: { href: string; libelle: string;
   { liens: [
     { href: "/tableau-de-bord", libelle: "Tableau de bord", icone: "accueil" },
     { href: "/produits", libelle: "Produits", icone: "produits" },
+    { href: "/vendre", libelle: "Vendre (caisse)", icone: "caisse" },
     { href: "/ventes", libelle: "Ventes", icone: "ventes" },
     { href: "/achats", libelle: "Achats", icone: "achats" },
     { href: "/depenses", libelle: "Dépenses", icone: "depenses" },

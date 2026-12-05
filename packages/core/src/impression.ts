@@ -329,3 +329,123 @@ export async function lienPdfDocument(
   if (error || !code) throw new Error(traduireErreur(error ?? "Lien de téléchargement indisponible"));
   return `${SITE_WEB}/d/${code}`;
 }
+
+// ---------------------------------------------------------------------------
+// Ticket de caisse (imprimante thermique 58 ou 80 mm, partage WhatsApp)
+// ---------------------------------------------------------------------------
+
+export type LargeurTicket = 58 | 80;
+
+export interface DonneesTicket {
+  document: Document;
+  lignes: LigneDocument[];
+  reglements?: Reglement[];
+  parametres: Parametres;
+  /** Montant remis par le client (espèces) : affiche la monnaie rendue */
+  recu?: number | null;
+  /** Nom de la boutique / de l'emplacement de vente (affiché s'il y en a plusieurs) */
+  boutique?: string | null;
+}
+
+function heureTicket(d: Document): string {
+  const quand = d.valide_le ? new Date(d.valide_le) : new Date(`${d.date}T12:00:00`);
+  const jour = quand.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.valide_le ? `${jour} ${quand.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : jour;
+}
+
+/** Ticket étroit en HTML autonome, à la largeur du rouleau (58 ou 80 mm). */
+export function htmlTicket(t: DonneesTicket & { largeur?: LargeurTicket }): string {
+  const { document: d, lignes, reglements = [], parametres: p } = t;
+  const largeur = t.largeur ?? 80;
+  const m = (v: number) => formaterMontant(v, null);
+  const reste = resteAPayer(d);
+  const rendu = t.recu != null && t.recu > d.montant_paye && reste === 0 ? t.recu - d.total : 0;
+  const ligne = (g: string, dr: string, cls = "") => `<div class="l ${cls}"><span>${g}</span><span>${dr}</span></div>`;
+  const articles = lignes.map((l) => `<div class="art"><div>${echapper(l.designation)}</div>${ligne(
+    `${formaterQuantite(l.quantite)} × ${m(l.prix_unitaire)}`, m(l.total ?? Math.round(l.prix_unitaire * l.quantite)))}</div>`).join("");
+  const taxe = d.montant_taxe ? [
+    ligne("Sous-total", m(d.sous_total)),
+    ligne(`${echapper(d.taxe_nom || "Taxe")} ${Number(d.taxe_taux)} %${d.taxe_incluse ? " (incl.)" : ""}`, m(d.montant_taxe)),
+  ].join("") : "";
+  const paiements = reglements.map((r) => ligne(echapper(LIBELLES_MODE_PAIEMENT[r.mode]), m(r.montant))).join("");
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket ${echapper(d.numero ?? "")}</title>
+<style>
+  @page { size: ${largeur}mm auto; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Courier New", ui-monospace, monospace; color: #000; background: #fff; }
+  .t { width: ${largeur}mm; padding: 3mm ${largeur === 58 ? 2 : 4}mm 6mm; font-size: ${largeur === 58 ? 10 : 12}px; line-height: 1.35; }
+  .c { text-align: center; }
+  .nom { font-size: 1.35em; font-weight: bold; }
+  .logo { max-width: 60%; max-height: 18mm; display: block; margin: 0 auto 2mm; }
+  hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
+  .l { display: flex; justify-content: space-between; gap: 2mm; }
+  .l span:last-child { white-space: nowrap; }
+  .art { margin-bottom: 1mm; }
+  .art > div:first-child { font-weight: bold; }
+  .total { font-size: 1.3em; font-weight: bold; margin: 1mm 0; }
+  .annule { font-weight: bold; font-size: 1.2em; border: 2px solid #000; padding: 1mm; margin: 2mm 0; }
+</style></head><body><div class="t">
+  ${p.logo_url ? `<img class="logo" src="${echapper(p.logo_url)}" alt="">` : ""}
+  <div class="c nom">${echapper(p.nom_entreprise)}</div>
+  ${t.boutique ? `<div class="c">${echapper(t.boutique)}</div>` : ""}
+  ${p.adresse ? `<div class="c">${multiligne(p.adresse)}</div>` : ""}
+  ${p.telephone ? `<div class="c">Tél. ${echapper(p.telephone)}${p.telephone2 ? ` / ${echapper(p.telephone2)}` : ""}</div>` : ""}
+  ${p.ninea ? `<div class="c">NINEA ${echapper(p.ninea)}</div>` : ""}
+  <hr>
+  ${ligne(`Ticket ${echapper(d.numero ?? "Brouillon")}`, "")}
+  <div>${heureTicket(d)}</div>
+  ${d.client_nom && d.client_nom !== "Client de passage" ? `<div>Client : ${echapper(d.client_nom)}</div>` : ""}
+  ${d.statut === "annule" ? `<div class="c annule">ANNULÉ</div>` : ""}
+  <hr>
+  ${articles}
+  <hr>
+  ${taxe}
+  ${ligne(`TOTAL ${echapper(p.symbole_devise)}`, m(d.total), "total")}
+  ${paiements}
+  ${t.recu != null && t.recu > 0 ? ligne("Reçu", m(t.recu)) : ""}
+  ${rendu > 0 ? ligne("Rendu", m(rendu)) : ""}
+  ${reste > 0 && d.statut !== "annule" ? ligne("Reste à payer", m(reste), "total") : ""}
+  <hr>
+  <div class="c">${p.pied_facture ? multiligne(p.pied_facture) : "Merci de votre visite !"}</div>
+</div></body></html>`;
+}
+
+/** Ticket en texte brut (32 caractères de large) : WhatsApp, SMS, imprimante de poche. */
+export function texteTicket(t: DonneesTicket): string {
+  const { document: d, lignes, reglements = [], parametres: p } = t;
+  const L = 32;
+  const trait = "-".repeat(L);
+  const m = (v: number) => formaterMontant(v, null).replace(/ /g, " ");
+  const ligne = (g: string, dr: string) => `${g}${" ".repeat(Math.max(1, L - g.length - dr.length))}${dr}`;
+  const reste = resteAPayer(d);
+  const rendu = t.recu != null && t.recu > d.montant_paye && reste === 0 ? t.recu - d.total : 0;
+  const corps: (string | null | false)[] = [
+    p.nom_entreprise.toUpperCase(),
+    t.boutique ?? null,
+    p.adresse,
+    p.telephone ? `Tél. ${p.telephone}` : null,
+    trait,
+    `Ticket ${d.numero ?? "Brouillon"}`,
+    heureTicket(d),
+    d.client_nom && d.client_nom !== "Client de passage" && `Client : ${d.client_nom}`,
+    d.statut === "annule" && "*** ANNULÉ ***",
+    trait,
+    ...lignes.flatMap((l) => [
+      l.designation,
+      ligne(`  ${formaterQuantite(l.quantite).replace(/ /g, " ")} x ${m(l.prix_unitaire)}`, m(l.total ?? Math.round(l.prix_unitaire * l.quantite))),
+    ]),
+    trait,
+    !!d.montant_taxe && ligne("Sous-total", m(d.sous_total)),
+    !!d.montant_taxe && ligne(`${d.taxe_nom || "Taxe"} ${Number(d.taxe_taux)} %`, m(d.montant_taxe)),
+    ligne(`TOTAL ${p.symbole_devise}`, m(d.total)),
+    ...reglements.map((r) => ligne(LIBELLES_MODE_PAIEMENT[r.mode], m(r.montant))),
+    t.recu != null && t.recu > 0 && ligne("Reçu", m(t.recu)),
+    rendu > 0 && ligne("Rendu", m(rendu)),
+    reste > 0 && d.statut !== "annule" && ligne("Reste à payer", m(reste)),
+    trait,
+    p.pied_facture || "Merci de votre visite !",
+  ];
+  return corps.filter((x): x is string => typeof x === "string" && x !== "").join("\n");
+}

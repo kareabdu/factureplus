@@ -22,6 +22,8 @@ export * from "./emplacements";
 export * from "./regles-tresorerie";
 export * from "./tresorerie";
 export * from "./ventes";
+export * from "./regles-caisse";
+export * from "./caisse";
 export * from "./achats";
 export * from "./resume";
 export * from "./periodes";

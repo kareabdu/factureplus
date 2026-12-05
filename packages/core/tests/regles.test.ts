@@ -219,3 +219,28 @@ test("trésorerie : compte proposé pour un mode de paiement (même règle que l
   assert.equal(compteDuMode(comptes, "orange_money")?.id, "caisse"); // pas de compte Orange Money : la caisse
   assert.equal(compteDuMode(comptes, "credit"), null);
 });
+
+test("caisse : panier, totaux, monnaie", async () => {
+  const c = await import("../src/regles-caisse.ts");
+  const { calculerTotaux } = await import("../src/taxe.ts");
+  const riz = c.ligneDepuisProduitCaisse({ id: "riz", nom: "Riz", unite: "Sac", prix_vente: 15000 });
+  const huile = c.ligneDepuisProduitCaisse({ id: "huile", nom: "Huile", unite: "L", prix_vente: 2500 });
+  let p = c.ajouterAuPanier([], riz);
+  p = c.ajouterAuPanier(p, huile);
+  p = c.ajouterAuPanier(p, riz);
+  assert.deepEqual(p.map((l) => [l.produit_id, l.quantite]), [["riz", 2], ["huile", 1]]);
+  p = c.changerQuantite(p, 1, -1);
+  assert.equal(p.length, 1);
+  p = c.fixerQuantite(p, 0, 1.5);
+  const sans = { taxe_type: "aucune", taxe_nom: "TVA", taxe_taux: 18, taxe_incluse: false } as const;
+  assert.equal(calculerTotaux(p, sans).total, 22500);
+  assert.equal(calculerTotaux(p, { ...sans, taxe_type: "total" }).total, 26550);
+  assert.equal(c.monnaieARendre(22500, 25000), 2500);
+  assert.equal(c.monnaieARendre(22500, null), 0);
+  assert.equal(c.montantEncaisse(22500, 25000, "especes"), 22500);
+  assert.equal(c.montantEncaisse(22500, 10000, "especes"), 10000);
+  assert.equal(c.montantEncaisse(22500, null, "wave"), 22500);
+  assert.equal(c.montantEncaisse(22500, 25000, "credit"), 0);
+  assert.deepEqual(c.montantsRapides(22500), [22500, 23000, 24000, 25000]);
+  assert.deepEqual(c.montantsRapides(10000), [10000]);
+});

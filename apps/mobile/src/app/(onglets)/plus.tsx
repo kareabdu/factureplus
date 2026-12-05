@@ -24,6 +24,10 @@ export default function Plus() {
     <Ecran onglets>
       <ThemedText type="subtitle">Plus</ThemedText>
 
+      <Section titre="Caisse">
+        <LigneListe icone="paiement" titre="Vendre (caisse)" sousTitre="Vente au comptoir et ticket de caisse" onPress={() => router.push('/vendre')} />
+      </Section>
+
       <Section titre="Stock">
         <LigneListe icone="mouvements" titre="Mouvements de stock" sousTitre="Entrées, sorties, ajustements" onPress={() => router.push('/mouvements')} />
         <LigneListe icone="inventaire" titre="Inventaires" sousTitre="Compter le stock et corriger les écarts" onPress={() => router.push('/inventaires')} />

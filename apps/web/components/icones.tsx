@@ -143,6 +143,12 @@ const TRACES = {
   telecharger: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   importer: <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" />,
   modifier: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />,
+  caisse: (
+    <>
+      <path d="M4 11.5h16v7.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" />
+      <path d="M6.5 11.5 7.5 6h9l1 5.5M9.5 3.5h5V6h-5zM8 15h1.5M11.25 15h1.5M14.5 15H16" />
+    </>
+  ),
   recu: (
     <>
       <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z" />

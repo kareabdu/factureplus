@@ -78,6 +78,11 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   s'il n'est pas choisi (règle recopiée dans `regles-tresorerie.ts` : `compteDuMode`) ; crédit = aucun compte.
   Soldes et mouvements calculés (`soldes_tresorerie`, `mouvements_tresorerie`) : encaissements des factures non annulées,
   dépenses, achats réceptionnés payés, opérations. Web : page Trésorerie ; mobile : Plus › Trésorerie (`app/tresorerie/`).
+- **Vente au comptoir** (caisse) : RPC `vente_comptoir` (facture créée, validée et encaissée en une transaction, tout ou
+  rien ; montant reçu plafonné au total, crédit = rien encaissé, emplacement facultatif). Règles pures (panier, monnaie,
+  billets rapides) dans `regles-caisse.ts`, appel et totaux dans `caisse.ts`. Ticket 58/80 mm : `htmlTicket` / `texteTicket`
+  (`impression.ts`). Web : page `/vendre` (douchette = saisie + Entrée, F2 encaisse) ; mobile : `app/vendre.tsx` (accueil, Plus),
+  impression `lib/ticket.ts` (expo-print) / `ticket.web.ts` (cadre invisible).
 - Le stock d'une facture est rapproché par `prive.synchroniser_stock_document` (idempotent :
   delta = requis − déjà déduit par produit et emplacement, d'après les mouvements liés au document). Requis = lignes si la
   facture est émise ou payée, 0 sinon (annulation = réinjection).

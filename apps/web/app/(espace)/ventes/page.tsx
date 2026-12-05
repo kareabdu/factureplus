@@ -32,7 +32,8 @@ function Ventes() {
     <>
       <EnTetePage titre="Ventes" description={reste > 0 ? `Reste à encaisser : ${m(reste)}` : undefined}
         action={<>
-          <LienBouton href="/ventes/document?type=facture" icone="plus">Facture</LienBouton>
+          <LienBouton href="/vendre" icone="caisse">Vendre</LienBouton>
+          <LienBouton href="/ventes/document?type=facture" variante="secondaire" icone="plus">Facture</LienBouton>
           <LienBouton href="/ventes/document?type=proforma" variante="secondaire" icone="plus">Proforma</LienBouton>
         </>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">

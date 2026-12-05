@@ -12,7 +12,7 @@ import { BandeauMiseAJour } from '@/components/bandeau-mise-a-jour';
 import { FiltresPeriode } from '@/components/filtres-periode';
 import { Icone, type NomIcone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
-import { Carte, ChargementPlein, Ecran, ErreurChargement, LigneListe, Section } from '@/components/ui';
+import { Bouton, Carte, ChargementPlein, Ecran, ErreurChargement, LigneListe, Section } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useEquipe } from '@/lib/espace';
@@ -102,6 +102,7 @@ export default function Accueil() {
           </View>
 
           <Section titre="Actions rapides">
+            <Bouton titre="Vendre (caisse)" icone="paiement" onPress={() => router.push('/vendre')} />
             <View style={styles.grille}>
               <Action icone="ventes" libelle="Nouvelle facture" onPress={() => router.push({ pathname: '/document/editer', params: { type: 'facture' } })} />
               <Action icone="produits" libelle="Nouveau produit" onPress={() => router.push('/produit/editer')} />

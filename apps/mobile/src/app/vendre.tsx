@@ -1,0 +1,295 @@
+import {
+  ajouterAuPanier, changerQuantite, formaterMontant, formaterQuantite, libelleModeCaisse, ligneDepuisProduitCaisse, listerProduits,
+  monnaieARendre, montantEncaisse, montantsRapides, MODES_CAISSE, nomEmplacement, produitParCodeBarres, stocksDeLEmplacement,
+  totauxPanier, vendreAuComptoir, type LargeurTicket, type LignePanier, type ModePaiement, type Produit,
+  type ResultatVenteComptoir,
+} from '@factureplus/core';
+import { useDonnees } from '@factureplus/core/react';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ChoixEmplacement } from '@/components/emplacements';
+import { Icone } from '@/components/icone';
+import { ThemedText } from '@/components/themed-text';
+import { ChoixCompte } from '@/components/tresorerie';
+import {
+  Alerte, Bouton, Carte, Champ, ChampMontant, Ecran, LigneListe, Pastilles, Recherche, Section, Vide,
+} from '@/components/ui';
+import { Rayons, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useEquipe } from '@/lib/espace';
+import { editerArticle, scannerCode } from '@/lib/selection';
+import { supabase } from '@/lib/supabase';
+import { ecrireLargeurTicket, imprimerTicket, lireLargeurTicket, partagerTicket } from '@/lib/ticket';
+
+/** Vente au comptoir : produits touchés ou scannés, encaissement, monnaie et ticket de caisse en une étape. */
+export default function Vendre() {
+  const { equipeId, parametres, emplacements, multiEmplacements, emplacementCourant, choisirEmplacementCourant } = useEquipe();
+  const theme = useTheme();
+  const symbole = parametres?.symbole_devise ?? 'FCFA';
+  const m = (v: number) => formaterMontant(v, symbole);
+  const [emplacement, setEmplacement] = useState<string | null>(emplacementCourant?.id ?? null);
+  const produits = useDonnees(() => listerProduits(supabase, equipeId), [equipeId]);
+  const stocks = useDonnees(
+    async () => (multiEmplacements && emplacement ? stocksDeLEmplacement(supabase, emplacement) : null),
+    [multiEmplacements, emplacement],
+  );
+
+  const [recherche, setRecherche] = useState('');
+  const [panier, setPanier] = useState<LignePanier[]>([]);
+  const [mode, setMode] = useState<ModePaiement>('especes');
+  const [recu, setRecu] = useState<number | null>(null);
+  const [cleRecu, setCleRecu] = useState(0);
+  const [compte, setCompte] = useState<string | null>(null);
+  const [client, setClient] = useState('');
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [occupe, setOccupe] = useState<string | null>(null);
+  const [vente, setVente] = useState<(ResultatVenteComptoir & { recu: number | null }) | null>(null);
+  const [largeur, setLargeur] = useState<LargeurTicket>(lireLargeurTicket);
+
+  const taxe = parametres ?? { taxe_type: 'aucune' as const, taxe_nom: '', taxe_taux: 0, taxe_incluse: false };
+  const totaux = totauxPanier(panier, taxe);
+  const rendu = mode === 'especes' ? monnaieARendre(totaux.total, recu) : 0;
+  const encaisse = montantEncaisse(totaux.total, recu, mode);
+
+  const liste = useMemo(() => {
+    const tous = produits.donnees ?? [];
+    const r = recherche.trim().toLowerCase();
+    const trouves = r ? tous.filter((p) => p.nom.toLowerCase().includes(r) || p.reference?.toLowerCase().includes(r)
+      || p.code_barres?.toLowerCase() === r) : tous;
+    return trouves.slice(0, r ? 40 : 20);
+  }, [produits.donnees, recherche]);
+
+  const quantiteDispo = (p: Produit) => stocks.donnees?.get(p.id) ?? (stocks.donnees ? 0 : p.quantite);
+
+  function ajouter(p: Produit) {
+    setPanier((pa) => ajouterAuPanier(pa, ligneDepuisProduitCaisse(p)));
+    setErreur(null);
+  }
+
+  async function scanner() {
+    const code = await scannerCode('Scanner un produit');
+    if (!code) return;
+    try {
+      const p = (produits.donnees ?? []).find((x) => x.code_barres === code) ?? await produitParCodeBarres(supabase, equipeId, code);
+      if (p) ajouter(p);
+      else setErreur(`Aucun produit avec le code ${code}.`);
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+  }
+
+  async function articleLibre() {
+    const r = await editerArticle(null);
+    if (r?.action === 'enregistrer') {
+      const { produit_id, designation, unite, prix_unitaire, quantite, taxable } = r.ligne;
+      setPanier((pa) => ajouterAuPanier(pa, { produit_id, designation, unite, prix_unitaire, quantite, taxable }));
+    }
+  }
+
+  async function modifierLigne(i: number) {
+    const l = panier[i];
+    const r = await editerArticle({ ...l });
+    if (!r) return;
+    setPanier((pa) => r.action === 'supprimer' ? pa.filter((_, j) => j !== i) : pa.map((x, j) => (j === i ? {
+      produit_id: r.ligne.produit_id, designation: r.ligne.designation, unite: r.ligne.unite,
+      prix_unitaire: r.ligne.prix_unitaire, quantite: r.ligne.quantite, taxable: r.ligne.taxable,
+    } : x)));
+  }
+
+  function changerEmplacement(id: string | null) {
+    setEmplacement(id);
+    if (id) choisirEmplacementCourant(id);
+  }
+
+  function reinitialiser() {
+    setPanier([]);
+    setRecu(null);
+    setCleRecu((k) => k + 1);
+    setClient('');
+    setMode('especes');
+    setErreur(null);
+    setRecherche('');
+    setVente(null);
+  }
+
+  async function encaisser() {
+    if (!panier.length) return;
+    if (mode === 'especes' && recu !== null && recu < totaux.total) {
+      setErreur(`Montant reçu inférieur au total : il manque ${m(totaux.total - recu)}. Choisissez « Crédit » pour une vente à régler plus tard.`);
+      return;
+    }
+    setOccupe('encaisser');
+    setErreur(null);
+    try {
+      const r = await vendreAuComptoir(supabase, {
+        equipeId, panier, mode, recu: mode === 'especes' ? recu : null, compteId: compte,
+        emplacementId: multiEmplacements ? emplacement : null, clientNom: client,
+      });
+      setVente({ ...r, recu: mode === 'especes' ? recu : null });
+      void produits.recharger();
+      void stocks.recharger();
+    } catch (e) {
+      setErreur((e as Error).message);
+    } finally {
+      setOccupe(null);
+    }
+  }
+
+  async function ticket(action: 'imprimer' | 'partager') {
+    if (!vente || !parametres) return;
+    const options = { recu: vente.recu, boutique: multiEmplacements ? nomEmplacement(emplacements, emplacement) : null };
+    setOccupe(action);
+    try {
+      if (action === 'imprimer') await imprimerTicket(vente.id, parametres, largeur, options);
+      else await partagerTicket(vente.id, parametres, options);
+    } catch (e) {
+      setErreur((e as Error).message);
+    } finally {
+      setOccupe(null);
+    }
+  }
+
+  // Vente terminée : récapitulatif et ticket
+  if (vente) {
+    return (
+      <Ecran enTete pied={<Bouton titre="Nouvelle vente" icone="ajouter" onPress={reinitialiser} />}>
+        <Carte style={{ alignItems: 'center' }}>
+          <Icone nom="valider" taille={44} couleur={theme.primary} />
+          <ThemedText type="small" themeColor="textSecondary">Facture {vente.numero}</ThemedText>
+          <ThemedText type="title" style={{ fontSize: 34, lineHeight: 40 }}>{m(vente.total)}</ThemedText>
+          {vente.recu !== null && vente.recu > vente.total && (
+            <ThemedText type="smallBold" style={{ color: theme.primary, fontSize: 18 }}>Rendre {m(vente.recu - vente.total)}</ThemedText>
+          )}
+          {vente.encaisse < vente.total && (
+            <ThemedText type="smallBold" style={{ color: theme.danger }}>Reste à payer : {m(vente.total - vente.encaisse)}</ThemedText>
+          )}
+        </Carte>
+        {erreur && <Alerte>{erreur}</Alerte>}
+        <Section titre="Ticket de caisse">
+          <Pastilles libelle="Largeur du rouleau" options={[{ code: '58', libelle: '58 mm' }, { code: '80', libelle: '80 mm' }]}
+            valeur={String(largeur) as '58' | '80'} onChange={(v) => { const l = Number(v) as LargeurTicket; setLargeur(l); ecrireLargeurTicket(l); }} />
+          <Bouton titre="Imprimer le ticket" icone="imprimer" chargement={occupe === 'imprimer'} onPress={() => void ticket('imprimer')} />
+          <Bouton titre="Envoyer le ticket" icone="partager" variante="secondaire" chargement={occupe === 'partager'}
+            onPress={() => void ticket('partager')} />
+          <Bouton titre="Voir la facture" icone="ventes" variante="secondaire" onPress={() => router.push(`/document/${vente.id}`)} />
+        </Section>
+      </Ecran>
+    );
+  }
+
+  return (
+    <Ecran enTete pied={
+      <Bouton titre={panier.length ? (mode === 'credit' ? `Valider à crédit · ${m(totaux.total)}` : `Encaisser ${m(encaisse)}`) : 'Panier vide'}
+        icone="paiement" chargement={occupe === 'encaisser'} desactive={!panier.length} onPress={() => void encaisser()} />
+    }>
+      <ChoixEmplacement libelle="Vendre depuis" valeur={emplacement} onChange={changerEmplacement} />
+      <Recherche valeur={recherche} onChange={setRecherche} placeholder="Rechercher un produit" onScanner={() => void scanner()} />
+      {produits.erreur && <Alerte>{produits.erreur}</Alerte>}
+
+      <View style={styles.grille}>
+        {liste.map((p) => {
+          const q = quantiteDispo(p);
+          return (
+            <Pressable key={p.id} onPress={() => ajouter(p)} accessibilityRole="button" accessibilityLabel={`Ajouter ${p.nom}`}
+              style={({ pressed }) => [styles.tuile, { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement, borderColor: theme.border }]}>
+              <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 14 }}>{p.nom}</ThemedText>
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>{m(p.prix_vente)}</ThemedText>
+              <ThemedText type="small" style={{ color: q <= 0 ? theme.danger : theme.textSecondary }}>
+                Stock : {formaterQuantite(q)} {p.unite}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </View>
+      {!produits.chargement && liste.length === 0 && (
+        <Vide icone="produits" titre={recherche ? 'Aucun produit trouvé' : 'Aucun produit'}
+          texte={recherche ? 'Essayez un autre nom, ou ajoutez un article libre.' : 'Ajoutez vos produits pour les vendre ici.'} />
+      )}
+      <Bouton titre="Article libre" icone="ajouter" variante="secondaire" onPress={() => void articleLibre()} />
+
+      <Section titre={`Panier${totaux.articles ? ` · ${formaterQuantite(totaux.articles)}` : ''}`}
+        action={panier.length ? <Pressable onPress={() => setPanier([])} hitSlop={8}><ThemedText type="small" style={{ color: theme.danger }}>Vider</ThemedText></Pressable> : undefined}>
+        {panier.length === 0 && <ThemedText type="small" themeColor="textSecondary">Touchez un produit ou scannez son code-barres.</ThemedText>}
+        {panier.map((l, i) => (
+          <View key={`${l.produit_id ?? l.designation}-${i}`} style={[styles.ligne, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+            <Pressable style={{ flex: 1, gap: 2 }} onPress={() => void modifierLigne(i)} accessibilityRole="button">
+              <ThemedText type="smallBold" numberOfLines={1}>{l.designation}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">{m(l.prix_unitaire)} · {m(Math.round(l.prix_unitaire * l.quantite))}</ThemedText>
+            </Pressable>
+            <BoutonQuantite icone="retirer" libelle="Retirer un" onPress={() => setPanier((pa) => changerQuantite(pa, i, -1))} />
+            <ThemedText type="smallBold" style={{ minWidth: 32, textAlign: 'center' }}>{formaterQuantite(l.quantite)}</ThemedText>
+            <BoutonQuantite icone="ajouter" libelle="Ajouter un" onPress={() => setPanier((pa) => changerQuantite(pa, i, 1))} />
+          </View>
+        ))}
+      </Section>
+
+      {panier.length > 0 && (
+        <>
+          <Carte>
+            {totaux.montant_taxe !== 0 && (
+              <>
+                <LigneTotal libelle="Sous-total" valeur={m(totaux.sous_total)} />
+                <LigneTotal libelle={`${parametres?.taxe_nom || 'Taxe'} ${Number(parametres?.taxe_taux)} %`} valeur={m(totaux.montant_taxe)} />
+              </>
+            )}
+            <LigneTotal libelle="Total" valeur={m(totaux.total)} fort />
+          </Carte>
+          <Pastilles libelle="Paiement" options={MODES_CAISSE.map((v) => ({ code: v, libelle: libelleModeCaisse(v) }))} valeur={mode}
+            onChange={(v) => { setMode(v); setErreur(null); }} />
+          {mode === 'especes' && (
+            <>
+              <ChampMontant key={cleRecu} libelle="Montant reçu" symbole={symbole} valeur={recu} onChange={setRecu}
+                aide="Laisser vide si le client paie le montant exact." />
+              <Pastilles options={montantsRapides(totaux.total).map((v) => ({ code: String(v), libelle: formaterMontant(v, null) }))}
+                valeur={recu === null ? '' : String(recu)} onChange={(v) => { setRecu(Number(v)); setCleRecu((k) => k + 1); }} />
+              {rendu > 0 && (
+                <View style={[styles.rendu, { backgroundColor: theme.primarySoft }]}>
+                  <ThemedText type="smallBold" style={{ color: theme.primary, fontSize: 17 }}>À rendre</ThemedText>
+                  <ThemedText type="smallBold" style={{ color: theme.primary, fontSize: 20 }}>{m(rendu)}</ThemedText>
+                </View>
+              )}
+            </>
+          )}
+          <ChoixCompte mode={mode} valeur={compte} onChange={setCompte} libelle="Compte encaissé" />
+          <Champ libelle={mode === 'credit' ? 'Client (recommandé pour un crédit)' : 'Client (facultatif)'} value={client}
+            onChangeText={setClient} placeholder="Client de passage" />
+          {erreur && <Alerte>{erreur}</Alerte>}
+        </>
+      )}
+      {panier.length === 0 && erreur && <Alerte>{erreur}</Alerte>}
+      {panier.length === 0 && produits.donnees?.length === 0 && (
+        <LigneListe icone="produits" titre="Ajouter des produits" onPress={() => router.push('/produit/editer')} />
+      )}
+    </Ecran>
+  );
+}
+
+function BoutonQuantite({ icone, libelle, onPress }: { icone: 'ajouter' | 'retirer'; libelle: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={libelle}
+      style={({ pressed }) => [styles.quantite, { borderColor: theme.border, backgroundColor: pressed ? theme.backgroundSelected : 'transparent' }]}>
+      <Icone nom={icone} taille={18} couleur={theme.primary} />
+    </Pressable>
+  );
+}
+
+function LigneTotal({ libelle, valeur, fort = false }: { libelle: string; valeur: string; fort?: boolean }) {
+  return (
+    <View style={styles.total}>
+      <ThemedText type={fort ? 'smallBold' : 'small'} style={fort ? { fontSize: 18 } : undefined}>{libelle}</ThemedText>
+      <ThemedText type="smallBold" style={{ fontSize: fort ? 22 : 15 }}>{valeur}</ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grille: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tuile: { flexBasis: '47%', flexGrow: 1, gap: 2, padding: Spacing.two + Spacing.one, borderRadius: Rayons.grand, borderWidth: StyleSheet.hairlineWidth },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two + Spacing.one, borderRadius: Rayons.moyen, borderWidth: StyleSheet.hairlineWidth },
+  quantite: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  rendu: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.three, borderRadius: Rayons.moyen },
+});

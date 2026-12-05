@@ -110,6 +110,7 @@ function Navigation() {
         <Stack.Screen name="transferts" options={{ headerShown: true, title: 'Transferts' }} />
         <Stack.Screen name="transfert/[id]" options={{ headerShown: true, title: 'Transfert' }} />
         <Stack.Screen name="transfert/nouveau" options={{ headerShown: true, title: 'Nouveau transfert' }} />
+        <Stack.Screen name="vendre" options={{ headerShown: true, title: 'Vendre' }} />
         <Stack.Screen name="tresorerie/index" options={{ headerShown: true, title: 'Trésorerie' }} />
         <Stack.Screen name="tresorerie/operation" options={{ ...modal, title: 'Opération' }} />
         <Stack.Screen name="tresorerie/compte" options={{ ...modal, title: 'Compte' }} />

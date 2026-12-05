@@ -1,4 +1,4 @@
-import { chargerDocument, htmlDocument, nomFichierDocument, type Parametres } from "@factureplus/core";
+import { chargerDocument, htmlDocument, htmlTicket, nomFichierDocument, type LargeurTicket, type Parametres } from "@factureplus/core";
 
 import { supabase } from "./supabase";
 
@@ -49,4 +49,12 @@ export async function imprimerHtml(html: string, titre: string) {
   cadre.contentWindow!.focus();
   cadre.contentWindow!.print();
   setTimeout(() => { cadre.remove(); window.document.title = titrePage; }, 1000);
+}
+
+/** Imprime le ticket de caisse d'une facture (imprimante thermique 58 ou 80 mm). */
+export async function imprimerTicket(documentId: string, parametres: Parametres, options: {
+  largeur?: LargeurTicket; recu?: number | null; boutique?: string | null;
+} = {}) {
+  const { document, lignes, reglements } = await chargerDocument(supabase, documentId);
+  await imprimerHtml(htmlTicket({ document, lignes, reglements, parametres, ...options }), `Ticket ${document.numero ?? ""}`.trim());
 }

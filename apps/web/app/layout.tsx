@@ -4,14 +4,35 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { BoutonWhatsApp } from "@/components/bouton-whatsapp";
 import { RedirectionMobile } from "@/components/redirection-mobile";
 import { SessionProvider } from "@/lib/espace";
+import { DESCRIPTION_SITE, URL_SITE } from "@/lib/referencement";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "FacturePlus", template: "%s · FacturePlus" },
-  description: "Gestion de stock, factures et achats pour les commerçants.",
+  // Adresse officielle : liens absolus, balises canoniques et images de partage (les autres domaines y renvoient)
+  metadataBase: new URL(URL_SITE),
+  title: {
+    default: "FacturePlus — Logiciel de facturation, stock et caisse au Sénégal",
+    template: "%s · FacturePlus",
+  },
+  description: DESCRIPTION_SITE,
+  applicationName: "FacturePlus",
+  keywords: [
+    "logiciel de facturation", "facture", "proforma", "devis", "gestion de stock", "logiciel de caisse", "ticket de caisse",
+    "inventaire", "Sénégal", "Dakar", "FCFA", "Wave", "Orange Money", "WhatsApp", "commerçant", "boutique", "quincaillerie",
+  ],
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    siteName: "FacturePlus",
+    url: URL_SITE,
+    title: "FacturePlus — Factures, stock et caisse pour votre commerce",
+    description: DESCRIPTION_SITE,
+  },
+  twitter: { card: "summary_large_image" },
+  formatDetection: { telephone: false },
   // Safari sur iPhone et iPad : bannière « Ouvrir / Obtenir » de l'app FacturePlus de l'App Store
   itunes: { appId: "6836078001" },
   // Écran d'accueil (iOS) si l'utilisateur ajoute le site plutôt que d'installer l'app

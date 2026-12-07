@@ -20,6 +20,7 @@ import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useEquipe } from '@/lib/espace';
 import { editerArticle, scannerCode } from '@/lib/selection';
+import { noterSucces } from '@/lib/avis';
 import { supabase } from '@/lib/supabase';
 import { ecrireLargeurTicket, imprimerTicket, lireLargeurTicket, partagerTicket } from '@/lib/ticket';
 
@@ -128,6 +129,7 @@ export default function Vendre() {
         emplacementId: multiEmplacements ? emplacement : null, clientNom: client,
       });
       setVente({ ...r, recu: mode === 'especes' ? recu : null });
+      void noterSucces();
       void produits.recharger();
       void stocks.recharger();
     } catch (e) {

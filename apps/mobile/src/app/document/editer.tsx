@@ -20,6 +20,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
 import { useEquipe } from '@/lib/espace';
 import { choisirClient, editerArticle, type LigneEditee } from '@/lib/selection';
+import { noterSucces } from '@/lib/avis';
 import { supabase } from '@/lib/supabase';
 
 type Ligne = LigneEditee & { cle: number };
@@ -156,7 +157,10 @@ export default function EditerDocument() {
       if (type === 'facture' && multiEmplacements && emplacement && emplacement !== existant?.emplacement_id) {
         await choisirEmplacementDocument(supabase, nouvelId, emplacement);
       }
-      if (mode === 'valider') await validerDocument(supabase, nouvelId);
+      if (mode === 'valider') {
+        await validerDocument(supabase, nouvelId);
+        if (type === 'facture') void noterSucces();
+      }
       vibrerSucces();
       if (mode === 'brouillon') router.back();
       else if (existant && !brouillon) router.back();

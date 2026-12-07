@@ -1,5 +1,6 @@
 /** Fiche de l'app sur l'App Store (sans pays : Apple ouvre la boutique du visiteur). */
-export const LIEN_APP_STORE = "https://apps.apple.com/app/id6836078001";
+export { LIEN_APP_STORE } from "@/lib/referencement";
+import { LIEN_APP_STORE } from "@/lib/referencement";
 
 /**
  * Badge officiel d'Apple « Télécharger dans l'App Store » (version française, noire), tel que fourni par

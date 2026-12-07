@@ -20,7 +20,7 @@ export default function PageFiche() {
 function Fiche() {
   const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
-  const { equipeId, parametres, multiEmplacements, emplacements } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacements, peut } = useEquipe();
   const nomEmplacement = useNomEmplacement();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [mouvement, setMouvement] = useState<TypeMouvement | null>(null);
@@ -52,7 +52,7 @@ function Fiche() {
     <>
       <EnTetePage titre={p.nom} retour="/produits"
         description={<span className="flex flex-wrap items-center gap-2">{[p.reference, p.code_barres].filter(Boolean).join(" · ")} {!p.actif && <Badge>Désactivé</Badge>}</span>}
-        action={<>
+        action={peut("gerer_produits") && <>
           <LienBouton href={`/produits/editer?id=${p.id}`} variante="secondaire">Modifier</LienBouton>
           {!p.actif && <Bouton variante="secondaire" onClick={async () => { await modifierProduit(supabase, p.id, { actif: true }); await recharger(); }}>Réactiver</Bouton>}
           <Bouton variante="danger" icone="supprimer" onClick={supprimer}>Supprimer</Bouton>
@@ -75,20 +75,22 @@ function Fiche() {
               </div>
             )}
             {/* Action principale : réapprovisionner par un achat (coût d'achat et stock mis à jour ensemble) */}
-            <div className="mt-4 flex flex-wrap gap-2">
+            {peut("stock") && <div className="mt-4 flex flex-wrap gap-2">
               <LienBouton href={`/achats/document?produit=${p.id}`} icone="achats">Nouvel achat</LienBouton>
               <Bouton variante="secondaire" icone="plus" onClick={() => setMouvement("entree")}>Entrée</Bouton>
               <Bouton variante="secondaire" icone="moins" onClick={() => setMouvement("sortie")}>Sortie</Bouton>
               <Bouton variante="secondaire" onClick={() => setMouvement("ajustement")}>Ajuster</Bouton>
-            </div>
+            </div>}
           </Carte>
           <Carte>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {p.image_url && <img src={p.image_url} alt="" className="mb-4 aspect-square w-40 rounded-xl object-cover" />}
             <Info libelle="Prix de vente" valeur={m(p.prix_vente)} fort />
-            <Info libelle="Prix d'achat" valeur={m(p.prix_achat)} />
-            <Info libelle="Marge unitaire" valeur={m(p.prix_vente - p.prix_achat)} />
-            <Info libelle="Valeur du stock (achat)" valeur={m(Math.round(p.quantite * p.prix_achat))} />
+            {peut("prix_achat") && <>
+              <Info libelle="Prix d'achat" valeur={m(p.prix_achat)} />
+              <Info libelle="Marge unitaire" valeur={m(p.prix_vente - p.prix_achat)} />
+              <Info libelle="Valeur du stock (achat)" valeur={m(Math.round(p.quantite * p.prix_achat))} />
+            </>}
             {p.description && <p className="mt-3 whitespace-pre-line text-sm text-muted">{p.description}</p>}
           </Carte>
         </div>

@@ -1,14 +1,17 @@
-import { creerEquipe, trouverDevise } from '@factureplus/core';
+import { accepterInvitation, creerEquipe, LIBELLES_ROLE, mesInvitations, trouverDevise } from '@factureplus/core';
+import { useDonnees } from '@factureplus/core/react';
 import { useState } from 'react';
 
 import { ThemedText } from '@/components/themed-text';
-import { Alerte, Bouton, Champ, ChoixDevise, Ecran, Lien, Logo } from '@/components/ui';
+import { Alerte, Bouton, Carte, ChargementPlein, Champ, ChoixDevise, Ecran, Lien, Logo } from '@/components/ui';
 import { useEquipe, useSession } from '@/lib/espace';
 import { supabase } from '@/lib/supabase';
 
-/** Première connexion : création de l'entreprise (équipe). */
+/** Première connexion : invitations reçues (rejoindre une boutique), sinon création de l'entreprise (équipe). */
 export default function Bienvenue() {
-  const { rafraichir } = useEquipe();
+  const { rafraichir, changerEquipe } = useEquipe();
+  const invitations = useDonnees(() => mesInvitations(supabase), []);
+  const [nouvelle, setNouvelle] = useState(false);
   const { deconnecter } = useSession();
   const [nom, setNom] = useState('');
   const [devise, setDevise] = useState('XOF');
@@ -26,6 +29,39 @@ export default function Bienvenue() {
       setErreur((e as Error).message);
       setChargement(false);
     }
+  }
+
+  async function rejoindre(id: string) {
+    setErreur(null);
+    setChargement(true);
+    try {
+      await changerEquipe(await accepterInvitation(supabase, id));
+    } catch (e) {
+      setErreur((e as Error).message);
+      setChargement(false);
+    }
+  }
+
+  if (invitations.chargement) return <ChargementPlein />;
+  const liste = invitations.donnees ?? [];
+  if (liste.length && !nouvelle) {
+    return (
+      <Ecran>
+        <Logo />
+        <ThemedText type="subtitle">Vous êtes invité</ThemedText>
+        {erreur && <Alerte>{erreur}</Alerte>}
+        {liste.map((i) => (
+          <Carte key={i.id} titre={i.equipe_nom}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {LIBELLES_ROLE[i.role]}{i.invite_par ? ` · invité par ${i.invite_par}` : ''}
+            </ThemedText>
+            <Bouton titre="Rejoindre la boutique" onPress={() => void rejoindre(i.id)} chargement={chargement} />
+          </Carte>
+        ))}
+        <Lien titre="Créer plutôt ma propre boutique" onPress={() => setNouvelle(true)} />
+        <Lien titre="Se déconnecter" onPress={deconnecter} />
+      </Ecran>
+    );
   }
 
   return (

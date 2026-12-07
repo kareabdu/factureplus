@@ -12,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 export default function FicheClient() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const nouveau = id === 'nouveau';
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, peut } = useEquipe();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const { donnees } = useDonnees(
     () => (nouveau ? Promise.resolve(null) : Promise.all([chargerClient(supabase, id), listerDocuments(supabase, equipeId, 'facture', { clientId: id, limite: 50 })])),
@@ -29,7 +29,7 @@ export default function FicheClient() {
       <FicheContact
         initial={client ?? { nom: '' }}
         enregistrer={(s) => (nouveau ? creerClient(supabase, equipeId, s) : modifierClient(supabase, id, s))}
-        supprimer={nouveau ? undefined : () => supprimerClient(supabase, id)}>
+        supprimer={nouveau || !peut('supprimer') ? undefined : () => supprimerClient(supabase, id)}>
         {!nouveau && (
           <Section titre="Factures">
             {du > 0 && <Info libelle="Reste à encaisser" valeur={m(du)} fort />}

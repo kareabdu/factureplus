@@ -28,7 +28,7 @@ await vrai("prix modifiable directement", async () =>
   (await en(A, "update public.produits set prix_vente=16000 where id=$1 returning 1", [riz])).length === 1);
 
 console.log("Isolation");
-await vrai("B ne voit pas les produits de A", async () => (await en(B, "select * from public.produits")).length === 0);
+await vrai("B ne voit pas les produits de A", async () => (await en(B, "select id, nom from public.produits")).length === 0);
 await echoue("B ne peut pas mouvementer le stock de A", () =>
   en(B, "select public.mouvementer_stock($1,'sortie',1)", [riz]), "Accès refusé");
 await echoue("B ne peut pas créer de produit chez A", () =>

@@ -28,7 +28,7 @@ export function PageTiers({ titre, icone, singulier, avecContact = false, lister
   modifier: (id: string, s: Saisie) => Promise<unknown>;
   supprimer: (id: string) => Promise<unknown>;
 }) {
-  const { equipeId } = useEquipe();
+  const { equipeId, peut } = useEquipe();
   const [recherche, setRecherche] = useState("");
   const r = useDeferredValue(recherche);
   const [edition, setEdition] = useState<Tiers | "nouveau" | null>(null);
@@ -97,7 +97,7 @@ export function PageTiers({ titre, icone, singulier, avecContact = false, lister
           <Champ libelle="Adresse" name="adresse" defaultValue={courant?.adresse ?? ""} />
           <Zone libelle="Notes" name="notes" defaultValue={courant?.notes ?? ""} />
           <div className="flex flex-wrap justify-between gap-2">
-            {courant ? <Bouton variante="danger" icone="supprimer" onClick={() => effacer(courant)}>Supprimer</Bouton> : <span />}
+            {courant && peut("supprimer") ? <Bouton variante="danger" icone="supprimer" onClick={() => effacer(courant)}>Supprimer</Bouton> : <span />}
             <Bouton type="submit" chargement={chargement}>Enregistrer</Bouton>
           </div>
         </form>

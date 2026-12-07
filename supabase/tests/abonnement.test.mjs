@@ -56,7 +56,7 @@ await echoue("expiré : dépense refusée", () =>
 await echoue("expiré : paramètres non modifiables", () =>
   en(A, "update public.parametres set telephone='770000000' where equipe_id=$1", [eA]), "accès a expiré");
 await vrai("expiré : lecture toujours possible", async () =>
-  (await en(A, "select * from public.clients")).length === 1 && (await en(A, "select * from public.produits")).length === 1);
+  (await en(A, "select * from public.clients")).length === 1 && (await en(A, "select id, nom from public.produits")).length === 1);
 await vrai("expiré : le profil reste modifiable", async () =>
   (await en(A, "update public.profils set nom_complet='Awa Diop' where id=$1 returning 1", [A.id])).length === 1);
 await vrai("l'équipe de B (en essai) n'est pas touchée", async () => (await ajouterClient(B, eB)).length === 1);

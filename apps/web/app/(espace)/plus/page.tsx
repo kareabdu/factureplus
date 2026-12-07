@@ -17,9 +17,9 @@ const ONGLETS = ["/tableau-de-bord", "/produits", "/ventes"];
  */
 export default function PagePlus() {
   const { deconnecter, email } = useSession();
-  const { parametres, abonnement, estAdmin, multiEmplacements } = useEquipe();
+  const { parametres, abonnement, estAdmin, multiEmplacements, peut } = useEquipe();
   const { theme, changerTheme } = useThemeWeb();
-  const sections = sectionsNavigation(estAdmin, multiEmplacements)
+  const sections = sectionsNavigation(estAdmin, multiEmplacements, peut)
     .map((s) => ({ ...s, titre: s.titre ?? "Achats et dépenses", liens: s.liens.filter((l) => !ONGLETS.includes(l.href)) }))
     .filter((s) => s.liens.length);
 

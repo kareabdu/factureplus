@@ -9,17 +9,28 @@ import {
   type Emplacement,
 } from "../emplacements";
 import { chargerMesEquipes, chargerParametres, chargerProfil } from "../equipe";
+import { ecrireEquipeCourante, lireEquipeCourante } from "../equipe-membres";
+import { peutRole, type Module } from "../regles-equipe";
 import { etatAbonnement, type EtatAbonnement } from "../regles-abonnement";
-import type { MonEquipe, Parametres, Profil } from "../types";
+import type { MonEquipe, Parametres, Profil, RoleEquipe } from "../types";
 
 /**
  * Équipe active (= entreprise) de l'utilisateur, ses paramètres et son profil.
- * Phase 1 : une équipe par compte ; on prend la première.
+ * Un compte peut appartenir à plusieurs boutiques (la sienne, celles où il est invité) : l'équipe active est
+ * mémorisée sur l'appareil, sinon celle dont il est propriétaire, sinon la première.
  */
 interface EtatEquipe {
   chargement: boolean;
   erreur: string | null;
   equipe: MonEquipe | null;
+  /** Toutes les équipes de l'utilisateur */
+  equipes: MonEquipe[];
+  /** Change l'équipe active (rechargement des paramètres, emplacements…) */
+  changerEquipe: (id: string) => Promise<void>;
+  /** Rôle dans l'équipe active */
+  role: RoleEquipe | null;
+  /** Le rôle permet-il ce module ? (vendeur : ventes, caisse, clients, produits) */
+  peut: (module: Module) => boolean;
   /** Raccourci : id de l'équipe active (lève une erreur si absente) */
   equipeId: string;
   parametres: Parametres | null;
@@ -50,6 +61,7 @@ export function EquipeProvider({
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [equipe, setEquipe] = useState<MonEquipe | null>(null);
+  const [equipes, setEquipes] = useState<MonEquipe[]>([]);
   const [parametres, setParametres] = useState<Parametres | null>(null);
   const [profil, setProfil] = useState<Profil | null>(null);
   const [estAdmin, setEstAdmin] = useState(false);
@@ -59,6 +71,7 @@ export function EquipeProvider({
   const charger = useCallback(async () => {
     if (!userId) {
       setEquipe(null);
+      setEquipes([]);
       setParametres(null);
       setProfil(null);
       setEstAdmin(false);
@@ -70,7 +83,9 @@ export function EquipeProvider({
       const [equipes, p, admin] = await Promise.all([
         chargerMesEquipes(supabase), chargerProfil(supabase, userId), suisAdminPlateforme(supabase),
       ]);
-      const e = equipes[0] ?? null;
+      const courante = lireEquipeCourante();
+      const e = equipes.find((x) => x.id === courante) ?? equipes[0] ?? null;
+      setEquipes(equipes);
       setProfil(p);
       setEstAdmin(admin);
       setEquipe(e);
@@ -91,6 +106,12 @@ export function EquipeProvider({
     if (equipe) setEmplacements(await listerEmplacements(supabase, equipe.id));
   }, [supabase, equipe]);
 
+  const changerEquipe = useCallback(async (id: string) => {
+    ecrireEquipeCourante(id);
+    setChargement(true);
+    await charger();
+  }, [charger]);
+
   const choisirEmplacementCourant = useCallback((id: string) => {
     if (equipe) ecrireEmplacementCourant(equipe.id, id);
     setCourantId(id);
@@ -106,6 +127,10 @@ export function EquipeProvider({
     chargement,
     erreur,
     equipe,
+    equipes,
+    changerEquipe,
+    role: equipe?.role ?? null,
+    peut: (module: Module) => peutRole(equipe?.role, module),
     get equipeId() {
       if (!equipe) throw new Error("Aucune équipe active");
       return equipe.id;
@@ -121,7 +146,7 @@ export function EquipeProvider({
     rafraichirEmplacements,
     supabase,
     rafraichir: charger,
-  }), [chargement, erreur, equipe, parametres, profil, estAdmin, emplacements, courantId, choisirEmplacementCourant,
+  }), [chargement, erreur, equipe, equipes, changerEquipe, parametres, profil, estAdmin, emplacements, courantId, choisirEmplacementCourant,
     rafraichirEmplacements, supabase, charger]);
 
   return <EquipeContext.Provider value={valeur}>{children}</EquipeContext.Provider>;

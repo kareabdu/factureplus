@@ -14,6 +14,26 @@ export const PLANS_ABONNEMENT: Record<PlanAbonnement, { libelle: string; montant
   annuel: { libelle: "Annuel", montant: 29000, jours: 365, periode: "/ an" },
 };
 
+/** Prix d'un siège d'employé (FCFA), en plus du propriétaire : identique à public.tarifs_sieges. */
+export const PRIX_SIEGE: Record<PlanAbonnement, number> = { mensuel: 1500, annuel: 15000 };
+
+/** Abonnement (ou renouvellement) avec des sièges d'employés : base + sièges × prix du siège. */
+export function montantAbonnement(plan: PlanAbonnement, sieges = 0): number {
+  return PLANS_ABONNEMENT[plan].montant + Math.max(0, sieges) * PRIX_SIEGE[plan];
+}
+
+/**
+ * Sièges ajoutés en cours d'abonnement : au prorata des jours restants jusqu'à `fin` (AAAA-MM-JJ),
+ * arrondi à la centaine supérieure. Même règle que public.montant_paiement_abonnement.
+ */
+export function montantSiegesProrata(plan: PlanAbonnement, sieges: number, fin: string, maintenant = new Date()): number {
+  const duree = PLANS_ABONNEMENT[plan].jours;
+  const jour = Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate());
+  const [a, m, j] = fin.split("-").map(Number);
+  const jours = Math.min(Math.max(Math.round((Date.UTC(a, m - 1, j) - jour) / 86_400_000), 1), duree);
+  return Math.ceil((sieges * PRIX_SIEGE[plan] * jours) / duree / 100) * 100;
+}
+
 /** Tarifs (FCFA). */
 export const TARIFS = { mensuel: PLANS_ABONNEMENT.mensuel.montant, annuel: PLANS_ABONNEMENT.annuel.montant } as const;
 

@@ -19,7 +19,7 @@ import { supabase } from '@/lib/supabase';
 /** Document validé : consultation, règlements, PDF, BL, conversion, annulation. */
 export default function VoirDocument() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { parametres, multiEmplacements } = useEquipe();
+  const { parametres, multiEmplacements, peut } = useEquipe();
   const nomEmplacement = useNomEmplacement();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const m = (v: number) => formaterMontant(v, symbole);
@@ -64,7 +64,7 @@ export default function VoirDocument() {
     <>
       <Stack.Screen options={{
         title: d.numero ?? libelle,
-        headerRight: documentModifiable(d) ? () => (
+        headerRight: documentModifiable(d) && (d.statut === 'brouillon' || peut('modifier_valide')) ? () => (
           <BoutonIcone icone="modifier" libelle="Modifier"
             onPress={() => router.push({ pathname: '/document/editer', params: { id: d.id, type: d.type } })} />
         ) : undefined,
@@ -100,7 +100,7 @@ export default function VoirDocument() {
               onPress={() => executer('pdf', () => partagerPdf(d.id, parametres))} />
             <Bouton titre="Imprimer" icone="imprimer" variante="secondaire" onPress={() => executer('imprimer', () => imprimer(d.id, parametres))} />
           </View>
-          {documentModifiable(d) && (
+          {documentModifiable(d) && (d.statut === 'brouillon' || peut('modifier_valide')) && (
             <Bouton titre={`Modifier la ${libelle.toLowerCase()}`} icone="modifier" variante="secondaire"
               onPress={() => router.push({ pathname: '/document/editer', params: { id: d.id, type: d.type } })} />
           )}
@@ -143,7 +143,7 @@ export default function VoirDocument() {
               <LigneListe key={r.id} icone="paiement" titre={LIBELLES_MODE_PAIEMENT[r.mode]}
                 sousTitre={`${new Date(`${r.date}T00:00:00`).toLocaleDateString('fr-FR')}${r.reference ? ` · ${r.reference}` : ''}`}
                 droite={m(r.montant)}
-                onPress={d.statut === 'annule' ? undefined : async () => {
+                onPress={d.statut === 'annule' || !peut('supprimer') ? undefined : async () => {
                   if (await confirmer('Supprimer le règlement', `Supprimer le règlement de ${m(r.montant)} ?`, 'Supprimer', true)) {
                     await executer('reg', async () => { await supprimerReglement(supabase, r.id); await recharger(); });
                   }
@@ -159,7 +159,7 @@ export default function VoirDocument() {
         )}
         {d.notes && <Carte titre="Notes"><ThemedText type="small">{d.notes}</ThemedText></Carte>}
 
-        {d.statut !== 'annule' && d.statut !== 'refuse' && d.statut !== 'accepte' && (
+        {d.statut !== 'annule' && d.statut !== 'refuse' && d.statut !== 'accepte' && peut('annuler') && (
           <Bouton titre={`Annuler ${d.type === 'bl' ? 'le bon' : 'la ' + libelle.toLowerCase()}`} icone="annuler" variante="danger"
             onPress={annuler} chargement={occupe === 'annuler'} />
         )}

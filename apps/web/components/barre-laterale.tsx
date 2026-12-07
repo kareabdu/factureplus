@@ -1,6 +1,6 @@
 "use client";
 
-import { lirePreferenceTheme, memoriserPreferenceTheme, type PreferenceTheme } from "@factureplus/core";
+import { LIBELLES_ROLE, lirePreferenceTheme, memoriserPreferenceTheme, type Module, type PreferenceTheme } from "@factureplus/core";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -9,30 +9,34 @@ import { Icone, type NomIcone } from "@/components/icones";
 import { Logo } from "@/components/ui";
 import { useEquipe, useSession } from "@/lib/espace";
 
-export const SECTIONS: { titre?: string; liens: { href: string; libelle: string; icone: NomIcone }[] }[] = [
+type LienNavigation = { href: string; libelle: string; icone: NomIcone; module?: Module };
+
+export const SECTIONS: { titre?: string; liens: LienNavigation[] }[] = [
   { liens: [
     { href: "/tableau-de-bord", libelle: "Tableau de bord", icone: "accueil" },
     { href: "/produits", libelle: "Produits", icone: "produits" },
-    { href: "/vendre", libelle: "Vendre (caisse)", icone: "caisse" },
+    { href: "/vendre", libelle: "Vendre (caisse)", icone: "caisse", module: "caisse" },
     { href: "/ventes", libelle: "Ventes", icone: "ventes" },
-    { href: "/achats", libelle: "Achats", icone: "achats" },
-    { href: "/depenses", libelle: "Dépenses", icone: "depenses" },
-    { href: "/tresorerie", libelle: "Trésorerie", icone: "tresorerie" },
+    { href: "/achats", libelle: "Achats", icone: "achats", module: "achats" },
+    { href: "/depenses", libelle: "Dépenses", icone: "depenses", module: "depenses" },
+    { href: "/tresorerie", libelle: "Trésorerie", icone: "tresorerie", module: "tresorerie" },
   ] },
   { titre: "Stock", liens: [
-    { href: "/stock/mouvements", libelle: "Mouvements", icone: "mouvements" },
-    { href: "/stock/inventaires", libelle: "Inventaires", icone: "inventaire" },
-    { href: "/stock/transferts", libelle: "Transferts", icone: "transfert" },
-    { href: "/stock/emplacements", libelle: "Emplacements", icone: "emplacement" },
-    { href: "/categories", libelle: "Catégories", icone: "categories" },
+    { href: "/stock/mouvements", libelle: "Mouvements", icone: "mouvements", module: "stock" },
+    { href: "/stock/inventaires", libelle: "Inventaires", icone: "inventaire", module: "inventaires" },
+    { href: "/stock/transferts", libelle: "Transferts", icone: "transfert", module: "transferts" },
+    { href: "/stock/emplacements", libelle: "Emplacements", icone: "emplacement", module: "emplacements" },
+    { href: "/categories", libelle: "Catégories", icone: "categories", module: "categories" },
   ] },
   { titre: "Tiers", liens: [
     { href: "/clients", libelle: "Clients", icone: "clients" },
-    { href: "/fournisseurs", libelle: "Fournisseurs", icone: "fournisseurs" },
+    { href: "/fournisseurs", libelle: "Fournisseurs", icone: "fournisseurs", module: "fournisseurs" },
   ] },
   { titre: "Réglages", liens: [
-    { href: "/parametres", libelle: "Entreprise", icone: "reglages" },
-    { href: "/abonnement", libelle: "Abonnement", icone: "abonnement" },
+    { href: "/parametres", libelle: "Entreprise", icone: "reglages", module: "parametres" },
+    { href: "/equipe", libelle: "Équipe", icone: "equipe", module: "equipe" },
+    { href: "/journal", libelle: "Journal d'activité", icone: "journal", module: "journal" },
+    { href: "/abonnement", libelle: "Abonnement", icone: "abonnement", module: "abonnement" },
     { href: "/compte", libelle: "Mon compte", icone: "compte" },
   ] },
 ];
@@ -40,13 +44,15 @@ export const SECTIONS: { titre?: string; liens: { href: string; libelle: string;
 /** Liens réservés aux équipes à plusieurs emplacements */
 const LIENS_MULTI_EMPLACEMENTS = ["/stock/transferts"];
 
-/** Sections de navigation de l'équipe (sans les transferts tant qu'il n'y a qu'un emplacement) */
-export function sectionsNavigation(estAdmin: boolean, multiEmplacements: boolean) {
+/** Sections de navigation de l'équipe : selon le rôle (vendeur : ventes, caisse, clients) et les emplacements */
+export function sectionsNavigation(estAdmin: boolean, multiEmplacements: boolean, peut: (m: Module) => boolean) {
   return (estAdmin ? [...SECTIONS, SECTION_ADMIN] : SECTIONS)
-    .map((s) => ({ ...s, liens: s.liens.filter((l) => multiEmplacements || !LIENS_MULTI_EMPLACEMENTS.includes(l.href)) }));
+    .map((s) => ({ ...s, liens: s.liens.filter((l) => (multiEmplacements || !LIENS_MULTI_EMPLACEMENTS.includes(l.href))
+      && (!l.module || peut(l.module))) }))
+    .filter((s) => s.liens.length);
 }
 
-export const SECTION_ADMIN = { titre: "Plateforme", liens: [{ href: "/admin", libelle: "Administration", icone: "admin" as NomIcone }] };
+export const SECTION_ADMIN: { titre?: string; liens: LienNavigation[] } = { titre: "Plateforme", liens: [{ href: "/admin", libelle: "Administration", icone: "admin" }] };
 
 export const THEMES: { valeur: PreferenceTheme; icone: NomIcone; libelle: string }[] = [
   { valeur: "auto", icone: "ecran", libelle: "Automatique" },
@@ -73,7 +79,7 @@ export function useThemeWeb() {
 export function BarreLaterale() {
   const pathname = usePathname();
   const { deconnecter, email } = useSession();
-  const { parametres, estAdmin, multiEmplacements } = useEquipe();
+  const { parametres, estAdmin, multiEmplacements, peut, equipes, equipe, changerEquipe, role } = useEquipe();
   const { theme, changerTheme } = useThemeWeb();
 
   const actif = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
@@ -88,9 +94,21 @@ export function BarreLaterale() {
 
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto bg-panneau text-panneau-texte md:flex">
         <div className="hidden px-5 pb-4 pt-6 md:block"><Logo inverse /></div>
-        <p className="truncate px-5 pb-3 text-xs text-panneau-discret md:pt-0 pt-4">{parametres?.nom_entreprise}</p>
+        {equipes.length > 1 ? (
+          <label className="px-5 pb-3">
+            <span className="sr-only">Boutique</span>
+            <select value={equipe?.id ?? ""} onChange={(e) => void changerEquipe(e.target.value)}
+              className="w-full truncate rounded-lg border border-panneau-bordure bg-white/5 px-2 py-1.5 text-xs text-panneau-texte">
+              {equipes.map((x) => <option key={x.id} value={x.id} className="text-black">{x.nom} · {LIBELLES_ROLE[x.role]}</option>)}
+            </select>
+          </label>
+        ) : (
+          <p className="truncate px-5 pb-3 text-xs text-panneau-discret md:pt-0 pt-4">
+            {parametres?.nom_entreprise}{role && role !== "proprietaire" ? ` · ${LIBELLES_ROLE[role]}` : ""}
+          </p>
+        )}
         <nav className="flex flex-1 flex-col gap-5 px-3">
-          {sectionsNavigation(estAdmin, multiEmplacements).map((s, i) => (
+          {sectionsNavigation(estAdmin, multiEmplacements, peut).map((s, i) => (
             <div key={i} className="flex flex-col gap-0.5">
               {s.titre && <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-panneau-discret">{s.titre}</p>}
               {s.liens.map((l) => (

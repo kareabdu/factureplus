@@ -13,6 +13,9 @@ export interface PaiementAbonnement {
   montant: number;
   moyen: MoyenPaiementAbonnement | "orange_qr" | "manuel";
   statut: "en_attente" | "paye" | "echoue" | "annule";
+  /** abonnement (avec ses sièges) ou sièges ajoutés en cours d'abonnement */
+  type?: "abonnement" | "sieges";
+  sieges?: number;
   reference: string | null;
   created_at: string;
   paye_le: string | null;
@@ -58,7 +61,11 @@ async function appelerFonction<T>(sb: SupabaseClient, nom: string, corps: unknow
 
 export function lancerPaiementAbonnement(
   sb: SupabaseClient,
-  saisie: { plan: PlanAbonnement; moyen: MoyenPaiementAbonnement; retour?: string },
+  saisie: {
+    plan: PlanAbonnement; moyen: MoyenPaiementAbonnement; retour?: string;
+    /** sieges : ajout de sièges au prorata de l'abonnement en cours */
+    type?: "abonnement" | "sieges"; sieges?: number;
+  },
 ): Promise<ReponsePaiement> {
   return appelerFonction(sb, "unitech-paiement", saisie);
 }

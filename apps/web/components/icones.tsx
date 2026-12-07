@@ -143,6 +143,20 @@ const TRACES = {
   telecharger: <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />,
   importer: <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14" />,
   modifier: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />,
+  equipe: (
+    <>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M16.5 14.6c2.3.2 4 1.7 4.5 4.4" />
+    </>
+  ),
+  journal: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
   caisse: (
     <>
       <path d="M4 11.5h16v7.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" />

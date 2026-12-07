@@ -12,7 +12,7 @@ import { useDonnees, useEquipe } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
 
 export default function TableauDeBord() {
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, peut } = useEquipe();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [maintenant] = useState(() => Date.now());
   const [periode, setPeriode] = useState<Periode>(() => periodeParDefaut());
@@ -37,16 +37,19 @@ export default function TableauDeBord() {
       <EnTetePage titre="Tableau de bord" description={new Date(maintenant).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         action={<>
           <LienBouton href="/ventes/document?type=facture" icone="plus">Nouvelle facture</LienBouton>
-          <LienBouton href="/produits/editer" variante="secondaire" icone="plus">Produit</LienBouton>
+          {peut("caisse") && <LienBouton href="/vendre" variante="secondaire" icone="caisse">Vendre</LienBouton>}
+          {peut("gerer_produits") && <LienBouton href="/produits/editer" variante="secondaire" icone="plus">Produit</LienBouton>}
         </>} />
 
       <FiltresPeriode periode={periode} onChange={setPeriode} className="mb-5" />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicateur libelle={`Ventes · ${lp}`} valeur={m(r.ventes_periode)} detail={`${r.nb_factures_periode} facture(s) · encaissé ${m(r.encaisse_periode)}`} href="/ventes" />
-        <Indicateur libelle={`Marge · ${lp}`} valeur={m(r.marge_periode)} ton={r.marge_periode < 0 ? "danger" : "succes"} />
+        {peut("marges") && <Indicateur libelle={`Marge · ${lp}`} valeur={m(r.marge_periode)} ton={r.marge_periode < 0 ? "danger" : "succes"} />}
         <Indicateur libelle="Impayés" valeur={m(r.impayes)} ton={r.impayes > 0 ? "attention" : undefined} href="/ventes?vue=impayes" />
-        <Indicateur libelle="Valeur du stock" valeur={m(r.valeur_stock_achat)} detail={`${r.nb_produits} produits · prix de vente ${m(r.valeur_stock_vente)}`} href="/produits" />
+        {peut("prix_achat")
+          ? <Indicateur libelle="Valeur du stock" valeur={m(r.valeur_stock_achat)} detail={`${r.nb_produits} produits · prix de vente ${m(r.valeur_stock_vente)}`} href="/produits" />
+          : <Indicateur libelle="Stock (prix de vente)" valeur={m(r.valeur_stock_vente)} detail={`${r.nb_produits} produits`} href="/produits" />}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">

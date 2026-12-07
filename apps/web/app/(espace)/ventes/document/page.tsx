@@ -55,7 +55,7 @@ function signatureDocument(entete: EnteteDocument, lignes: Ligne[]): string {
 
 function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; document: Document | null; lignesInitiales: LigneDocument[] }) {
   const router = useRouter();
-  const { equipeId, parametres, multiEmplacements, emplacementCourant } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacementCourant, peut } = useEquipe();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   // Emplacement d'où sort le stock de la facture (choix proposé à partir de deux emplacements)
   const [emplacement, setEmplacement] = useState<string | null>(d ? d.emplacement_id ?? null : emplacementCourant?.id ?? null);
@@ -123,7 +123,7 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
       <EnTetePage titre={!d ? `Nouvelle ${libelle.toLowerCase()}` : brouillon ? `${libelle} (brouillon)` : `Modifier ${d.numero}`}
         retour={d && !brouillon ? `/ventes/document?id=${d.id}` : `/ventes?type=${type}`}
         action={brouillon ? <>
-          {idBrouillon && <Bouton variante="danger" icone="supprimer" disabled={!!action} onClick={async () => {
+          {idBrouillon && peut("supprimer") && <Bouton variante="danger" icone="supprimer" disabled={!!action} onClick={async () => {
             if (!window.confirm("Supprimer ce brouillon ?")) return;
             setAction("supprimer");
             await auto.attendre();
@@ -242,7 +242,7 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
   document: Document; lignes: LigneDocument[]; reglements: Reglement[]; recharger: () => Promise<void>;
 }) {
   const router = useRouter();
-  const { parametres, multiEmplacements } = useEquipe();
+  const { parametres, multiEmplacements, peut } = useEquipe();
   const nomEmplacement = useNomEmplacement();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -265,7 +265,7 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
         description={<span className="flex items-center gap-2">{new Date(`${d.date}T00:00:00`).toLocaleDateString("fr-FR")} <Badge ton={s.ton}>{s.libelle}</Badge></span>}
         action={<>
           {d.type === "facture" && d.statut === "emis" && <Bouton onClick={() => setEncaisser(true)}>Encaisser</Bouton>}
-          {documentModifiable(d) && <LienBouton href={`/ventes/document?id=${d.id}&modifier=1`} variante="secondaire">Modifier</LienBouton>}
+          {documentModifiable(d) && peut("modifier_valide") && <LienBouton href={`/ventes/document?id=${d.id}&modifier=1`} variante="secondaire">Modifier</LienBouton>}
           <Bouton variante="secondaire" icone="imprimer" chargement={occupe === "imprimer"} onClick={() => executer("imprimer", () => imprimerDocument(d.id, parametres!))}>Imprimer / PDF</Bouton>
           {d.type === "proforma" && d.statut === "emis" && <>
             <Bouton chargement={occupe === "convertir"} onClick={() => executer("convertir", async () => router.push(`/ventes/document?id=${await convertirProforma(supabase, d.id)}`))}>Accepté → facture</Bouton>
@@ -274,7 +274,7 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
           {d.type === "facture" && (d.statut === "emis" || d.statut === "paye") && (
             <Bouton variante="secondaire" onClick={() => setLivraison(true)}>Bon de livraison</Bouton>
           )}
-          {["emis", "paye"].includes(d.statut) && (
+          {["emis", "paye"].includes(d.statut) && peut("annuler") && (
             <Bouton variante="danger" chargement={occupe === "annuler"} onClick={() => {
               if (window.confirm(d.type === "facture" ? "Annuler la facture ? Le stock sera réintégré. Action définitive." : "Annuler ce document ? Action définitive."))
                 void executer("annuler", async () => { await annulerDocument(supabase, d.id); await recharger(); });
@@ -326,7 +326,7 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
                     <span>{LIBELLES_MODE_PAIEMENT[r.mode]}<span className="block text-xs text-muted">{new Date(`${r.date}T00:00:00`).toLocaleDateString("fr-FR")}{r.reference ? ` · ${r.reference}` : ""}</span></span>
                     <span className="flex items-center gap-2">
                       <span className="montant font-medium">{m(r.montant)}</span>
-                      {d.statut !== "annule" && (
+                      {d.statut !== "annule" && peut("supprimer") && (
                         <button type="button" aria-label="Supprimer le règlement" className="rounded-lg p-1 text-muted hover:bg-danger-soft hover:text-danger"
                           onClick={() => { if (window.confirm("Supprimer ce règlement ?")) void executer("reg", async () => { await supprimerReglement(supabase, r.id); await recharger(); }); }}>
                           <Icone nom="supprimer" taille={16} />

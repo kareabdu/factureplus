@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 
 export default function FicheProduit() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { equipeId, parametres, multiEmplacements, emplacements } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacements, peut } = useEquipe();
   const nomEmplacement = useNomEmplacement();
   const theme = useTheme();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
@@ -62,7 +62,9 @@ export default function FicheProduit() {
     <>
       <Stack.Screen options={{
         title: p.nom,
-        headerRight: () => <BoutonIcone icone="modifier" libelle="Modifier" onPress={() => router.push({ pathname: '/produit/editer', params: { id: p.id } })} />,
+        headerRight: peut('gerer_produits')
+          ? () => <BoutonIcone icone="modifier" libelle="Modifier" onPress={() => router.push({ pathname: '/produit/editer', params: { id: p.id } })} />
+          : undefined,
       }} />
       <Ecran enTete rafraichir={recharger}>
         <View style={{ flexDirection: 'row', gap: Spacing.three, alignItems: 'center' }}>
@@ -88,7 +90,7 @@ export default function FicheProduit() {
             <Info key={e.id} libelle={e.nom} valeur={`${formaterQuantite(parEmplacement.get(e.id) ?? 0)} ${p.unite}`} />
           ))}
           {/* Action principale : réapprovisionner par un achat (coût d'achat et stock mis à jour ensemble) */}
-          <View style={{ marginTop: Spacing.two }}>
+          {peut('stock') && <><View style={{ marginTop: Spacing.two }}>
             <Bouton titre="Nouvel achat" icone="achats"
               onPress={() => router.push({ pathname: '/achat/editer', params: { produit_id: p.id } })} />
           </View>
@@ -97,14 +99,16 @@ export default function FicheProduit() {
             <Bouton titre="Entrée" variante="secondaire" onPress={() => mouvementer('entree')} />
             <Bouton titre="Sortie" variante="secondaire" onPress={() => mouvementer('sortie')} />
             <Bouton titre="Ajuster" variante="secondaire" onPress={() => mouvementer('ajustement')} />
-          </View>
+          </View></>}
         </Carte>
 
         <Carte>
           <Info libelle="Prix de vente" valeur={formaterMontant(p.prix_vente, symbole)} fort />
-          <Info libelle="Prix d'achat" valeur={formaterMontant(p.prix_achat, symbole)} />
-          <Info libelle="Marge unitaire" valeur={formaterMontant(marge, symbole)} />
-          <Info libelle="Valeur du stock (achat)" valeur={formaterMontant(Math.round(p.quantite * p.prix_achat), symbole)} />
+          {peut('prix_achat') && <>
+            <Info libelle="Prix d'achat" valeur={formaterMontant(p.prix_achat, symbole)} />
+            <Info libelle="Marge unitaire" valeur={formaterMontant(marge, symbole)} />
+            <Info libelle="Valeur du stock (achat)" valeur={formaterMontant(Math.round(p.quantite * p.prix_achat), symbole)} />
+          </>}
           {p.code_barres && <Info libelle="Code-barres" valeur={p.code_barres} />}
         </Carte>
 

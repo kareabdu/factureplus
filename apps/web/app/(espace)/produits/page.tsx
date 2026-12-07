@@ -15,7 +15,8 @@ export default function PageProduits() {
 }
 
 function Produits() {
-  const { equipeId, parametres, multiEmplacements } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, peut } = useEquipe();
+  const couts = peut("prix_achat");
   const router = useRouter();
   // Emplacement choisi : quantités de cet emplacement (sinon le total de l'entreprise)
   const [emplacement, setEmplacement] = useState<string | null>(null);
@@ -35,12 +36,12 @@ function Produits() {
   const ici = stocks.donnees;
   const produits = (filtre === "inactifs" ? (donnees ?? []).filter((p) => !p.actif) : donnees ?? [])
     .map((p) => (emplacement && ici ? { ...p, quantite: ici.get(p.id) ?? 0 } : p));
-  const valeur = produits.reduce((s, p) => s + p.quantite * p.prix_achat, 0);
+  const valeur = produits.reduce((s, p) => s + p.quantite * (couts ? p.prix_achat : p.prix_vente), 0);
 
   return (
     <>
-      <EnTetePage titre="Produits" description={donnees ? `${produits.length} produit(s) · valeur du stock ${m(Math.round(valeur))}` : undefined}
-        action={
+      <EnTetePage titre="Produits" description={donnees ? `${produits.length} produit(s) · valeur du stock ${m(Math.round(valeur))}${couts ? "" : " (prix de vente)"}` : undefined}
+        action={peut("gerer_produits") &&
           <div className="flex flex-wrap gap-2">
             <ImportProduits equipeId={equipeId} onImporte={() => { void recharger(); void categories.recharger(); }} />
             <ExportProduits equipeId={equipeId} />
@@ -62,7 +63,7 @@ function Produits() {
       {erreur && <Alerte>{erreur}</Alerte>}
       <Carte sansMarge>
         <Tableau
-          entetes={[{ libelle: "Produit" }, { libelle: "Référence" }, { libelle: "Prix de vente", droite: true }, { libelle: "Prix d'achat", droite: true }, { libelle: emplacement && multiEmplacements ? "Stock (emplacement)" : "Stock", droite: true }]}
+          entetes={[{ libelle: "Produit" }, { libelle: "Référence" }, { libelle: "Prix de vente", droite: true }, ...(couts ? [{ libelle: "Prix d'achat", droite: true }] : []), { libelle: emplacement && multiEmplacements ? "Stock (emplacement)" : "Stock", droite: true }]}
           vide={!chargement && produits.length === 0 ? <Vide icone="produits" titre="Aucun produit" texte={recherche ? undefined : "Ajoutez votre premier produit."} /> : undefined}>
           {produits.map((p) => (
             <tr key={p.id} onClick={() => router.push(`/produits/fiche?id=${p.id}`)} className="cursor-pointer hover:bg-surface-retrait">
@@ -77,7 +78,7 @@ function Produits() {
               </td>
               <td className="px-4 py-3 text-muted">{p.reference}</td>
               <td className="montant px-4 py-3 text-right">{m(p.prix_vente)}</td>
-              <td className="montant px-4 py-3 text-right text-muted">{m(p.prix_achat)}</td>
+              {couts && <td className="montant px-4 py-3 text-right text-muted">{m(p.prix_achat)}</td>}
               <td className="px-4 py-3 text-right">
                 <span className="montant font-medium">{formaterQuantite(p.quantite)}</span> <span className="text-muted">{p.unite}</span>
                 {p.quantite === 0 ? <div><Badge ton="danger">Rupture</Badge></div> : estStockBas(p) && <div><Badge ton="attention">Stock bas</Badge></div>}

@@ -244,3 +244,29 @@ test("caisse : panier, totaux, monnaie", async () => {
   assert.deepEqual(c.montantsRapides(22500), [22500, 23000, 24000, 25000]);
   assert.deepEqual(c.montantsRapides(10000), [10000]);
 });
+
+test("équipe : droits par rôle (mêmes règles que la base)", async () => {
+  const { peutRole } = await import("../src/regles-equipe.ts");
+  assert.equal(peutRole("proprietaire", "equipe"), true);
+  assert.equal(peutRole("admin", "tresorerie"), true);
+  assert.equal(peutRole("admin", "equipe"), false);
+  assert.equal(peutRole("admin", "abonnement"), false);
+  assert.equal(peutRole("membre", "caisse"), true);
+  assert.equal(peutRole("membre", "clients"), true);
+  for (const m of ["prix_achat", "marges", "tresorerie", "achats", "depenses", "annuler", "supprimer", "parametres", "journal"] as const) {
+    assert.equal(peutRole("membre", m), false, m);
+  }
+  assert.equal(peutRole(null, "ventes"), false);
+});
+
+test("abonnement par siège : renouvellement et prorata (même règle que le SQL)", async () => {
+  const { montantAbonnement, montantSiegesProrata } = await import("../src/regles-abonnement.ts");
+  assert.equal(montantAbonnement("mensuel", 2), 5900);
+  assert.equal(montantAbonnement("annuel", 1), 44000);
+  assert.equal(montantAbonnement("mensuel"), 2900);
+  const auj = new Date(2026, 11, 6);
+  assert.equal(montantSiegesProrata("mensuel", 1, "2026-12-26", auj), 1000); // 20 jours sur 30
+  assert.equal(montantSiegesProrata("mensuel", 2, "2027-01-05", auj), 3000); // 30 jours
+  assert.equal(montantSiegesProrata("mensuel", 1, "2026-12-06", auj), 100); // dernier jour : 1 jour minimum
+  assert.equal(montantSiegesProrata("annuel", 1, "2027-06-06", auj), 7500); // 182 jours : 7 479 → 7 500
+});

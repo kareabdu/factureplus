@@ -5,6 +5,8 @@ export * from "./types";
 export * from "./libelles";
 export * from "./erreurs";
 export * from "./equipe";
+export * from "./equipe-membres";
+export * from "./regles-equipe";
 export * from "./compte";
 export * from "./regles-abonnement";
 export * from "./visite-pub";

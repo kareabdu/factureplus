@@ -19,6 +19,8 @@ export interface FiltreDocuments {
   recherche?: string;
   statuts?: StatutDocument[];
   clientId?: string;
+  /** Auteur du document (vendeur) */
+  utilisateurId?: string;
   limite?: number;
 }
 
@@ -29,6 +31,7 @@ export async function listerDocuments(
     .order("date", { ascending: false }).order("created_at", { ascending: false }).limit(filtre.limite ?? 200);
   if (filtre.statuts?.length) q = q.in("statut", filtre.statuts);
   if (filtre.clientId) q = q.eq("client_id", filtre.clientId);
+  if (filtre.utilisateurId) q = q.eq("user_id", filtre.utilisateurId);
   if (filtre.recherche?.trim()) {
     const m = `%${filtre.recherche.trim().replace(/[%_\\]/g, "\\$&").replace(/[,()]/g, " ")}%`;
     q = q.or(`numero.ilike.${m},client_nom.ilike.${m}`);

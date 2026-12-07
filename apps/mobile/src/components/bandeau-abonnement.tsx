@@ -10,12 +10,13 @@ import { useEquipe } from '@/lib/espace';
 
 /** Fin d'essai ou d'abonnement proche, ou accès expiré : bandeau qui mène à l'abonnement. */
 export function BandeauAbonnement() {
-  const { abonnement } = useEquipe();
+  const { abonnement, peut } = useEquipe();
   const theme = useTheme();
   // Apps iOS / Android : message neutre, sans invitation à payer (paiement sur le site uniquement)
   const web = Platform.OS === 'web';
   const message = abonnement ? messageAbonnement(abonnement, { neutre: !web }) : null;
-  if (!abonnement || !message) return null;
+  // Employé : l'accès dépend du propriétaire, pas de son propre essai
+  if (!abonnement || !message || !peut('abonnement')) return null;
   const expire = abonnement.etat === 'expire';
   const couleur = expire ? theme.danger : theme.warning;
 

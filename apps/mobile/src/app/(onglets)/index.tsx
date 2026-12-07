@@ -7,6 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BandeauEquipe } from '@/components/bandeau-equipe';
 import { BandeauAbonnement } from '@/components/bandeau-abonnement';
 import { BandeauMiseAJour } from '@/components/bandeau-mise-a-jour';
 import { FiltresPeriode } from '@/components/filtres-periode';
@@ -19,7 +20,7 @@ import { useEquipe } from '@/lib/espace';
 import { supabase } from '@/lib/supabase';
 
 export default function Accueil() {
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, peut } = useEquipe();
   const theme = useTheme();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const m = (v: number) => formaterMontant(v, symbole);
@@ -57,6 +58,7 @@ export default function Accueil() {
       </View>
 
       <BandeauAbonnement />
+      <BandeauEquipe />
       <BandeauMiseAJour />
       {erreur && <ErreurChargement message={erreur} reessayer={recharger} />}
 
@@ -92,10 +94,11 @@ export default function Accueil() {
           </Carte>
 
           <View style={styles.grille}>
-            <Tuile icone="tendance" libelle="Marge" valeur={m(r.marge_periode)} sous={libellePeriode(periode)} />
+            {peut('marges') && <Tuile icone="tendance" libelle="Marge" valeur={m(r.marge_periode)} sous={libellePeriode(periode)} />}
             <Tuile icone="paiement" libelle="Impayés" valeur={m(r.impayes)} sous="À ce jour" ton={r.impayes > 0 ? 'attention' : undefined}
               onPress={() => router.navigate('/ventes')} />
-            <Tuile icone="produits" libelle="Valeur du stock" valeur={m(r.valeur_stock_achat)} sous={`${r.nb_produits} produits`}
+            <Tuile icone="produits" libelle="Valeur du stock" valeur={m(peut('prix_achat') ? r.valeur_stock_achat : r.valeur_stock_vente)}
+              sous={`${r.nb_produits} produits${peut('prix_achat') ? '' : ' · prix de vente'}`}
               onPress={() => router.navigate('/produits')} />
             <Tuile icone="alerte" libelle="Stock bas" valeur={String(r.nb_alertes)} sous={r.nb_ruptures ? `dont ${r.nb_ruptures} en rupture` : undefined}
               ton={r.nb_alertes > 0 ? 'danger' : undefined} onPress={() => router.push('/alertes')} />
@@ -105,9 +108,10 @@ export default function Accueil() {
             <Bouton titre="Vendre (caisse)" icone="paiement" onPress={() => router.push('/vendre')} />
             <View style={styles.grille}>
               <Action icone="ventes" libelle="Nouvelle facture" onPress={() => router.push({ pathname: '/document/editer', params: { type: 'facture' } })} />
-              <Action icone="produits" libelle="Nouveau produit" onPress={() => router.push('/produit/editer')} />
-              <Action icone="achats" libelle="Nouvel achat" onPress={() => router.push('/achat/editer')} />
-              <Action icone="inventaire" libelle="Inventaire" onPress={() => router.push('/inventaires')} />
+              {peut('gerer_produits') && <Action icone="produits" libelle="Nouveau produit" onPress={() => router.push('/produit/editer')} />}
+              {peut('achats') && <Action icone="achats" libelle="Nouvel achat" onPress={() => router.push('/achat/editer')} />}
+              {peut('inventaires') && <Action icone="inventaire" libelle="Inventaire" onPress={() => router.push('/inventaires')} />}
+              {!peut('gerer_produits') && <Action icone="client" libelle="Clients" onPress={() => router.push('/clients')} />}
             </View>
           </Section>
 

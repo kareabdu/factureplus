@@ -50,8 +50,7 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   paramètres d'URL (`?id=`) lus dans un `<Suspense>`. Les layouts `(public)` et `(espace)` sont des fichiers
   serveur (`export const instant = false`) qui enveloppent `components/cadre-*.tsx`.
   ⚠️ Next.js 16 diffère des versions connues : lire `node_modules/next/dist/docs/` avant d'utiliser une API.
-- Hors périmètre actuel (ne pas réintroduire sans demande) : gestion d'équipe et journal d'activité.
-  La table `membres_equipe` existe mais chaque compte est seul dans son équipe.
+- Multi-utilisateurs : voir « Équipe » dans les règles de la base.
 - `supabase/migrations` : schéma SQL. `supabase/tests` : tests PGlite (`outils.mjs` imite Supabase).
 - `legacy/` : ancien code base44 (référence fonctionnelle, ne pas modifier, ne pas importer).
 
@@ -92,6 +91,19 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
 - Numérotation sans trou par `prive.prochain_numero(equipe, type, année)` (compteur verrouillé), attribuée à la validation.
 - Une nouvelle migration s'accompagne d'un fichier `supabase/tests/<module>.test.mjs` ajouté à `test:db`.
 - Rôles d'équipe (pour plus tard) : `proprietaire`, `admin`, `membre`. Paramètres : proprietaire/admin.
+- **Équipe** (multi-utilisateurs) : rôles `proprietaire` (tout, équipe, abonnement), `admin` = gérant (tout sauf équipe et
+  abonnement), `membre` = vendeur (ventes, caisse, clients, consultation des produits). Droits recopiés dans
+  `regles-equipe.ts` (`peutRole`, `useEquipe().peut`). Écritures du vendeur limitées par le déclencheur
+  `b_exiger_gestionnaire` (`prive.exiger_gestionnaire`, valable aussi dans les RPC : pas d'annulation, de suppression,
+  de modification d'un document validé, de produit, de stock manuel…) ; lectures fermées par RLS `prive.est_admin`
+  (achats, dépenses, trésorerie, inventaires, transferts, journal) ; marges masquées dans `resume_tableau_de_bord`.
+  Le prix d'achat reste lisible (apps installées) et n'est masqué que dans l'interface. Invitations par e-mail
+  (`invitations_equipe`, RPC `inviter_membre` / `mes_invitations` / `accepter_invitation`, fonction Edge
+  `invitation-equipe`). Équipe active mémorisée sur l'appareil (`changerEquipe`). Journal `journal_activite`
+  (déclencheurs `journal`, lecture `journal_equipe`). **Sièges** : `profils.sieges_employes`, essai = illimité,
+  employé au-delà des sièges = lecture seule (`prive.sieges_ok` dans `exiger_abonnement`) ; prix `tarifs_sieges()` =
+  `PRIX_SIEGE` ; paiement `type` abonnement (base + sièges) ou sièges (prorata), montant `montant_paiement_abonnement`.
+  Toute nouvelle table métier sensible doit recevoir `b_exiger_gestionnaire` et, si besoin, une RLS `prive.est_admin`.
 - **Abonnement** : `prive.etat_abonnement` (admin / actif / essai / expire, recopié dans `packages/core/src/regles-abonnement.ts`).
   Équipe dont le propriétaire est expiré = lecture seule : déclencheur `a_exiger_abonnement` sur chaque table métier
   (toute nouvelle table métier avec `equipe_id` doit le recevoir). Tarifs : `public.tarifs_abonnement()` = `PLANS_ABONNEMENT`.

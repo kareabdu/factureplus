@@ -31,7 +31,7 @@ export function ChoixCompte({ mode, valeur, onChange, libelle = 'Compte' }: {
     onChange(mode === 'credit' ? null : compteDuMode(comptes, mode)?.id ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement quand le mode ou la liste change
   }, [mode, comptes]);
-  if (!comptes || mode === 'credit') return null;
+  if (!comptes?.length || mode === 'credit') return null;
   const options = comptes.filter((c) => c.actif || c.id === valeur).map((c) => ({ code: c.id, libelle: c.nom }));
   return <Pastilles libelle={libelle} options={options} valeur={valeur ?? ''} onChange={(v) => onChange(v || null)} />;
 }

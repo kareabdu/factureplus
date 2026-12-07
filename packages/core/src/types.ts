@@ -18,6 +18,8 @@ export interface Profil {
   abonnement_fin: string | null;
   /** Rappels par e-mail de fin d'essai / d'abonnement */
   rappels_email?: boolean;
+  /** Sièges d'employés payés (abonnement par siège) */
+  sieges_employes?: number;
 }
 
 export interface MonEquipe {
@@ -214,6 +216,8 @@ export interface Document {
   emplacement_id?: string | null;
   source_id: string | null;
   valide_le: string | null;
+  /** Auteur (vendeur) */
+  user_id?: string | null;
   created_at: string;
 }
 

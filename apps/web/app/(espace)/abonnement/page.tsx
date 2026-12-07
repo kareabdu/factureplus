@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ECONOMIE_ANNUELLE, formaterMontant, lancerPaiementAbonnement, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
+  chargerSieges, ECONOMIE_ANNUELLE, formaterMontant, lancerPaiementAbonnement, montantAbonnement, montantSiegesProrata, PRIX_SIEGE, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
   LIBELLES_STATUTS_PAIEMENT, listerMesPaiements, MOYENS_PAIEMENT_ABONNEMENT, paiementEnCours, PLANS_ABONNEMENT,
   TONS_ETATS_ACCES, verifierPaiementAbonnement, type MoyenPaiementAbonnement, type PlanAbonnement,
 } from "@factureplus/core";
@@ -25,7 +25,12 @@ function Abonnement() {
   const router = useRouter();
   const retour = params.get("paiement");
   const { userId } = useSession();
-  const { profil, abonnement, rafraichir } = useEquipe();
+  const { profil, abonnement, rafraichir, equipeId, role } = useEquipe();
+  // Abonnement par siège : employés de la boutique du propriétaire
+  const infoSieges = useDonnees(async () => (role === "proprietaire" ? chargerSieges(supabase, equipeId) : null), [equipeId, role]);
+  const [sieges, setSieges] = useState<number | null>(null);
+  const [ajout, setAjout] = useState(1);
+  const ajoutSieges = params.get("sieges") === "1";
   const [plan, setPlan] = useState<PlanAbonnement>("annuel");
   const [moyen, setMoyen] = useState<MoyenPaiementAbonnement>("wave");
   const [qr, setQr] = useState<string | null>(null);
@@ -79,12 +84,18 @@ function Abonnement() {
 
   if (!profil || !abonnement || !paiements) return <Chargement />;
 
-  async function payer() {
+  // Sièges du renouvellement : ceux déjà payés, au moins les employés actuels
+  const siegesRenouvellement = sieges ?? Math.max(profil.sieges_employes ?? 0, infoSieges.donnees?.employes ?? 0);
+  const peutAjouter = abonnement.etat === "actif" && !!abonnement.plan && !!profil.abonnement_fin;
+  const montantAjout = peutAjouter ? montantSiegesProrata(abonnement.plan!, ajout, profil.abonnement_fin!) : 0;
+
+  async function payer(type: "abonnement" | "sieges" = "abonnement") {
     setMessage(null);
     setChargement(true);
     try {
       const r = await lancerPaiementAbonnement(supabase, {
-        plan, moyen, retour: window.location.origin,
+        plan: type === "sieges" ? abonnement!.plan! : plan, moyen, retour: window.location.origin,
+        type, sieges: type === "sieges" ? ajout : siegesRenouvellement,
       });
       await recharger();
       const liens = liensOuverturePaiement(moyen, r);
@@ -164,6 +175,19 @@ function Abonnement() {
           )}
         </div>
 
+        {peutAjouter && (ajoutSieges || (infoSieges.donnees && infoSieges.donnees.employes > infoSieges.donnees.payes)) && (
+          <Carte titre="Ajouter des sièges d'employés" className="lg:col-span-2">
+            <p className="mb-3 text-sm text-muted">
+              {infoSieges.donnees ? `${infoSieges.donnees.employes} employé(s) pour ${infoSieges.donnees.payes} siège(s) payé(s). ` : ""}
+              Chaque siège ajouté est payé au prorata jusqu&apos;au {finTexte}, puis compris dans le renouvellement.
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <Compteur valeur={ajout} onChange={setAjout} />
+              <Bouton onClick={() => void payer("sieges")} chargement={chargement}>Payer {formaterMontant(montantAjout)}</Bouton>
+            </div>
+          </Carte>
+        )}
+
         {abonnement.etat !== "admin" && (
           <Carte titre={abonnement.etat === "actif" ? "Prolonger mon abonnement" : "Choisir une formule"}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -202,7 +226,8 @@ function Abonnement() {
                   })}
                 </div>
               </div>
-              <div><Bouton onClick={payer} chargement={chargement}>Payer {formaterMontant(PLANS_ABONNEMENT[plan].montant)}</Bouton></div>
+              <ChoixSieges valeur={siegesRenouvellement} onChange={setSieges} plan={plan} employes={infoSieges.donnees?.employes ?? 0} />
+              <div><Bouton onClick={() => void payer()} chargement={chargement}>Payer {formaterMontant(montantAbonnement(plan, siegesRenouvellement))}</Bouton></div>
             </div>
           </Carte>
         )}
@@ -214,7 +239,8 @@ function Abonnement() {
             {paiements.map((p) => (
               <tr key={p.id}>
                 <td className="px-4 py-3 text-muted">{new Date(p.paye_le ?? p.created_at).toLocaleDateString("fr-FR")}</td>
-                <td className="px-4 py-3">{PLANS_ABONNEMENT[p.plan].libelle}</td>
+                <td className="px-4 py-3">{p.type === "sieges" ? `${p.sieges} siège(s) d'employé` : PLANS_ABONNEMENT[p.plan].libelle}
+                  {p.type !== "sieges" && p.sieges ? <span className="text-muted"> + {p.sieges} employé(s)</span> : null}</td>
                 <td className="px-4 py-3 text-muted">{LIBELLES_MOYENS_ABONNEMENT[p.moyen]}</td>
                 <td className="px-4 py-3">
                   <Badge ton={p.statut === "paye" ? "succes" : p.statut === "en_attente" ? "attention" : "neutre"}>{LIBELLES_STATUTS_PAIEMENT[p.statut]}</Badge>
@@ -226,5 +252,34 @@ function Abonnement() {
         </Carte>
       )}
     </>
+  );
+}
+
+/** Nombre de sièges d'employés inclus dans le paiement de l'abonnement. */
+function ChoixSieges({ valeur, onChange, plan, employes }: {
+  valeur: number; onChange: (n: number) => void; plan: PlanAbonnement; employes: number;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium">Employés (sièges)</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <Compteur valeur={valeur} onChange={onChange} min={0} />
+        <span className="text-sm text-muted">
+          {formaterMontant(PRIX_SIEGE[plan])} {PLANS_ABONNEMENT[plan].periode} par employé, en plus du propriétaire
+          {employes > valeur ? ` · vous avez ${employes} employé(s)` : ""}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Compteur({ valeur, onChange, min = 1 }: { valeur: number; onChange: (n: number) => void; min?: number }) {
+  const bouton = "flex size-9 items-center justify-center rounded-xl border border-border text-lg font-semibold hover:border-primary/50 disabled:opacity-40";
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" aria-label="Un de moins" className={bouton} disabled={valeur <= min} onClick={() => onChange(Math.max(min, valeur - 1))}>−</button>
+      <span className="chiffre w-8 text-center text-lg font-semibold">{valeur}</span>
+      <button type="button" aria-label="Un de plus" className={bouton} disabled={valeur >= 50} onClick={() => onChange(Math.min(50, valeur + 1))}>+</button>
+    </div>
   );
 }

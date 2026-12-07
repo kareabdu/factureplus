@@ -23,7 +23,7 @@ import { supabase } from '@/lib/supabase';
 type Filtre = 'tous' | 'bas';
 
 export default function Produits() {
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, peut } = useEquipe();
   const theme = useTheme();
   const [recherche, setRecherche] = useState('');
   const margeOnglets = useMargeOnglets();
@@ -90,7 +90,7 @@ export default function Produits() {
           renderItem={({ item }) => <CarteProduit produit={item} symbole={symbole} />}
           ItemSeparatorComponent={() => <View style={{ height: Spacing.two }} />}
         />
-        <BoutonFlottant libelle="Nouveau produit" onPress={() => router.push('/produit/editer')} />
+        {peut('gerer_produits') && <BoutonFlottant libelle="Nouveau produit" onPress={() => router.push('/produit/editer')} />}
       </SafeAreaView>
       {chargement && !donnees && <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background, opacity: 0.4 }]} pointerEvents="none" />}
     </ThemedView>

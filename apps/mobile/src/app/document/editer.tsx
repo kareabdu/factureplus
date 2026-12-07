@@ -37,7 +37,7 @@ const dansJours = (iso: string, n: number) => {
  */
 export default function EditerDocument() {
   const params = useLocalSearchParams<{ id?: string; type?: TypeDocument; client_id?: string }>();
-  const { equipeId, parametres, multiEmplacements, emplacementCourant } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacementCourant, peut } = useEquipe();
   const theme = useTheme();
   // Emplacement d'où sort le stock de la facture (choix proposé à partir de deux emplacements)
   const [emplacement, setEmplacement] = useState<string | null>(params.id ? null : emplacementCourant?.id ?? null);
@@ -188,7 +188,7 @@ export default function EditerDocument() {
     <>
       <Stack.Screen options={{
         title: libelle,
-        headerRight: id && brouillon ? () => <BoutonIcone icone="supprimer" libelle="Supprimer le brouillon" couleur={theme.danger} onPress={supprimer} /> : undefined,
+        headerRight: id && brouillon && peut('supprimer') ? () => <BoutonIcone icone="supprimer" libelle="Supprimer le brouillon" couleur={theme.danger} onPress={supprimer} /> : undefined,
       }} />
       <Ecran enTete pied={brouillon ? (
         <>

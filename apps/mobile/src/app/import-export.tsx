@@ -167,6 +167,7 @@ export default function ImportExport() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 <Badge libelle={`${analyse.creations} à créer`} ton="succes" />
                 <Badge libelle={`${analyse.misesAJour} à mettre à jour`} ton="info" />
+                {analyse.regroupees > 0 && <Badge libelle={`${analyse.regroupees} regroupée(s)`} />}
                 {analyse.enErreur > 0 && <Badge libelle={`${analyse.enErreur} en erreur`} ton="danger" />}
               </View>
               <ThemedText type="small" themeColor="textSecondary">
@@ -190,7 +191,8 @@ export default function ImportExport() {
                 </Carte>
               ) : (
                 <LigneListe key={l.numero} titre={`L${l.numero} · ${l.libelle}`}
-                  badge={l.action === 'creation' ? <Badge libelle="Nouveau" ton="succes" /> : <Badge libelle="Mise à jour" ton="info" />} />
+                  badge={l.action === 'creation' ? <Badge libelle="Nouveau" ton="succes" />
+                    : l.action === 'regroupee' ? <Badge libelle={`Avec L${l.regroupeeAvec}`} /> : <Badge libelle="Mise à jour" ton="info" />} />
               ))}
               {lignes.length > 200 && (
                 <ThemedText type="small" themeColor="textSecondary">{`… et ${lignes.length - 200} autres lignes`}</ThemedText>

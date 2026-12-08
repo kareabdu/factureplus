@@ -211,3 +211,30 @@ test("emplacements : export par emplacement, réimport, colonne Emplacement", ()
   assert.deepEqual(m[1].slice(8, 11), [null, 40, 0]);
   assert.equal(analyserImportProduits(m, [], emps).creations, 2);
 });
+
+test("emplacements : un même produit sur plusieurs lignes, une par emplacement", () => {
+  const emps = [{ id: "b", nom: "Boutique", principal: true }, { id: "d", nom: "Dépôt", principal: false }];
+  const a = analyserImportProduits([
+    ["Nom", "Référence", "Prix de vente", "Quantité", "Emplacement"],
+    ["Sucre", "SUC-1", 800, 10, "Boutique"],
+    ["sucre", "SUC-1", "", 25, "Dépôt"],
+    ["Riz", "", 17500, 5, "Boutique"],
+    ["Riz", "", 18000, 7, "Dépôt"],
+    ["Riz", "", "", 3, "Boutique"],
+  ], produits, emps);
+  assert.equal(a.creations, 1);
+  assert.equal(a.misesAJour, 1);
+  assert.equal(a.regroupees, 1);
+  assert.deepEqual(a.lignes[0].valeurs.stocks, [{ emplacement_id: "b", quantite: 10 }, { emplacement_id: "d", quantite: 25 }]);
+  assert.equal(a.lignes[0].valeurs.quantite, undefined);
+  assert.deepEqual([a.lignes[1].action, a.lignes[1].regroupeeAvec], ["regroupee", 2]);
+  assert.deepEqual(a.lignes[3].erreurs, ["Prix de vente différent de la ligne 4"]);
+  assert.deepEqual(a.lignes[4].erreurs, ["Même produit et même emplacement que la ligne 4"]);
+  // Envoi : une ligne par produit, avec ses stocks par emplacement
+  const envoi = lignesAEnvoyer(a);
+  assert.deepEqual(envoi.map((l) => l.numero), [2, 4]);
+  assert.deepEqual(envoi[1].produit_id, "p1");
+  // Sans colonne Emplacement, un doublon reste une erreur
+  const b = analyserImportProduits([["Nom", "Référence"], ["Sucre", "SUC-1"], ["Sucre", "SUC-1"]], [], emps);
+  assert.equal(b.enErreur, 1);
+});

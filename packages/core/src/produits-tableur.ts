@@ -179,7 +179,10 @@ export interface ValeursImportProduit {
 export interface LigneImportProduit {
   /** Numéro de ligne dans le fichier (comme dans Excel) */
   numero: number;
-  action: "creation" | "mise_a_jour";
+  /** regroupee : même produit qu'une ligne précédente, autre emplacement (stock ajouté à cette ligne-là) */
+  action: "creation" | "mise_a_jour" | "regroupee";
+  /** Ligne qui reçoit le stock de cette ligne regroupée */
+  regroupeeAvec?: number;
   /** Produit existant mis à jour */
   produitId: string | null;
   /** Nom affiché dans l'aperçu (nom saisi ou nom du produit existant) */
@@ -200,6 +203,8 @@ export interface AnalyseImportProduits {
   erreur: string | null;
   creations: number;
   misesAJour: number;
+  /** Lignes d'un même produit dans un autre emplacement, regroupées avec la première */
+  regroupees: number;
   enErreur: number;
 }
 
@@ -214,7 +219,7 @@ export function analyserImportProduits(
   tableau: Tableau, existants: readonly ProduitExistant[], emplacements: readonly EmplacementTableur[] = [],
 ): AnalyseImportProduits {
   const analyse: AnalyseImportProduits = {
-    colonnes: [], colonnesIgnorees: [], lignes: [], erreur: null, creations: 0, misesAJour: 0, enErreur: 0,
+    colonnes: [], colonnesIgnorees: [], lignes: [], erreur: null, creations: 0, misesAJour: 0, regroupees: 0, enErreur: 0,
   };
   const iEntete = tableau.findIndex((l) => l.some((c) => texteCellule(c) !== ""));
   if (iEntete < 0) return { ...analyse, erreur: "Le fichier est vide." };
@@ -261,6 +266,9 @@ export function analyserImportProduits(
   for (const p of existants) parNom.set(cleNom(p.nom), [...(parNom.get(cleNom(p.nom)) ?? []), p]);
 
   const vus = { references: new Map<string, number>(), codes: new Map<string, number>(), produits: new Map<string, number>() };
+  // Première ligne de chaque produit portant une colonne « Emplacement » (les suivantes y ajoutent leur stock)
+  const premieresParProduit = new Map<string, LigneImportProduit>();
+  const LIBELLES_CHAMPS = Object.fromEntries(COLONNES_PRODUITS.map((c) => [c.champ, c.entete])) as Record<string, string>;
 
   for (const { numero, cellules } of donnees) {
     const erreurs: string[] = [];
@@ -346,6 +354,40 @@ export function analyserImportProduits(
       if (premier !== undefined) erreurs.push(`${quoi} déjà présent ligne ${premier}`);
       else carte.set(cle, numero);
     };
+    // Même produit sur plusieurs lignes, une par emplacement : stock regroupé avec sa première ligne
+    const cle = existant ? `id:${existant.id}` : valeurs.reference ? `ref:${valeurs.reference}`
+      : valeurs.code_barres ? `cb:${valeurs.code_barres}` : valeurs.nom ? `nom:${cleNom(valeurs.nom)}` : null;
+    const premiere = cle && valeurs.emplacement_id ? premieresParProduit.get(cle) : undefined;
+    if (premiere && !erreurs.length) {
+      const pv = premiere.valeurs as Record<string, unknown>;
+      for (const [champ, v] of Object.entries(valeurs)) {
+        if (champ === "quantite" || champ === "emplacement_id" || pv[champ] === undefined) continue;
+        const egal = champ === "nom" ? cleNom(String(v)) === cleNom(String(pv[champ])) : v === pv[champ];
+        if (!egal) erreurs.push(`${LIBELLES_CHAMPS[champ] ?? champ} différent de la ligne ${premiere.numero}`);
+      }
+      const stocksPremiere = premiere.valeurs.stocks ?? (premiere.valeurs.emplacement_id !== undefined
+        ? [{ emplacement_id: premiere.valeurs.emplacement_id, quantite: premiere.valeurs.quantite! }] : []);
+      if (stocksPremiere.some((x) => x.emplacement_id === valeurs.emplacement_id)) {
+        erreurs.push(`Même produit et même emplacement que la ligne ${premiere.numero}`);
+      }
+      if (!erreurs.length && !premiere.erreurs.length) {
+        premiere.valeurs.stocks = [...stocksPremiere, { emplacement_id: valeurs.emplacement_id!, quantite: valeurs.quantite! }];
+        delete premiere.valeurs.quantite;
+        delete premiere.valeurs.emplacement_id;
+        analyse.lignes.push({
+          numero, action: "regroupee", regroupeeAvec: premiere.numero, produitId: premiere.produitId,
+          libelle: premiere.libelle, valeurs, erreurs,
+        });
+        analyse.regroupees++;
+        continue;
+      }
+      if (erreurs.length) {
+        analyse.lignes.push({ numero, action: premiere.action, produitId: premiere.produitId, libelle: premiere.libelle, valeurs, erreurs });
+        analyse.enErreur++;
+        continue;
+      }
+    }
+
     const avant = erreurs.length;
     doublon(vus.references, valeurs.reference, `Référence « ${valeurs.reference} »`);
     doublon(vus.codes, valeurs.code_barres, `Code-barres « ${valeurs.code_barres} »`);
@@ -360,6 +402,7 @@ export function analyserImportProduits(
       erreurs,
     };
     analyse.lignes.push(ligne);
+    if (cle && valeurs.emplacement_id && !premieresParProduit.has(cle)) premieresParProduit.set(cle, ligne);
     if (erreurs.length) analyse.enErreur++;
     else if (existant) analyse.misesAJour++;
     else analyse.creations++;
@@ -374,6 +417,6 @@ export interface LigneEnvoiImport extends ValeursImportProduit {
 }
 
 export function lignesAEnvoyer(analyse: AnalyseImportProduits): LigneEnvoiImport[] {
-  return analyse.lignes.filter((l) => !l.erreurs.length)
+  return analyse.lignes.filter((l) => !l.erreurs.length && l.action !== "regroupee")
     .map((l) => ({ numero: l.numero, produit_id: l.produitId, ...l.valeurs }));
 }

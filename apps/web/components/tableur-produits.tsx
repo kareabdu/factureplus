@@ -188,6 +188,7 @@ export function ImportProduits({ equipeId, onImporte }: { equipeId: string; onIm
                 <div className="flex flex-wrap gap-2">
                   <Badge ton="succes">{analyse.creations} à créer</Badge>
                   <Badge ton="info">{analyse.misesAJour} à mettre à jour</Badge>
+                  {analyse.regroupees > 0 && <Badge>{analyse.regroupees} ligne(s) d&apos;emplacement regroupée(s)</Badge>}
                   {analyse.enErreur > 0 && <Badge ton="danger">{analyse.enErreur} en erreur</Badge>}
                 </div>
                 <p className="text-xs text-muted">
@@ -214,7 +215,8 @@ export function ImportProduits({ equipeId, onImporte }: { equipeId: string; onIm
                               : <div className="text-muted">{resume(l.valeurs as Record<string, unknown>)}</div>}
                           </td>
                           <td className="px-2 py-2 text-right align-top">
-                            {!l.erreurs.length && (l.action === "creation" ? <Badge ton="succes">Nouveau</Badge> : <Badge ton="info">Mise à jour</Badge>)}
+                            {!l.erreurs.length && (l.action === "creation" ? <Badge ton="succes">Nouveau</Badge>
+                              : l.action === "regroupee" ? <Badge>Avec L{l.regroupeeAvec}</Badge> : <Badge ton="info">Mise à jour</Badge>)}
                           </td>
                         </tr>
                       ))}

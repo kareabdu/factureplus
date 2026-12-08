@@ -238,7 +238,8 @@ export function Accueil() {
                     {vedette && <span className="absolute -top-3 right-6 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-on-primary">Le plus choisi</span>}
                     <p className="font-semibold">{f.libelle}</p>
                     <p className="text-sm text-muted">{f.description}</p>
-                    <p className="mt-3"><span className="montant text-4xl font-semibold tracking-tight">{formaterMontant(f.prix[periode])}</span>{" "}
+                    <p className="mt-3"><span className="montant text-4xl font-semibold tracking-tight">{formaterMontant(f.prix[periode], null)}</span>
+                      <span className="text-lg font-medium"> FCFA</span>{" "}
                       <span className="text-muted">{PLANS_ABONNEMENT[periode].periode}</span></p>
                     <LienBouton href="/inscription" variante={vedette ? "primaire" : "secondaire"} className="mt-6 w-full">Essayer 7 jours</LienBouton>
                   </div>

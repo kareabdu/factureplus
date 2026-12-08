@@ -192,12 +192,15 @@ function Abonnement() {
                 const tropPetite = employes > f.utilisateurs - 1;
                 return (
                   <button key={code} type="button" role="radio" aria-checked={choisi} onClick={() => setFormule(code)}
-                    className={`flex flex-col items-start gap-1 rounded-2xl border p-4 text-left transition-colors ${
+                    className={`flex min-w-0 flex-col items-start gap-1 rounded-2xl border p-4 text-left transition-colors ${
                       choisi ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"}`}>
-                    <span className="flex w-full items-center justify-between text-sm font-medium">
+                    <span className="flex w-full flex-wrap items-center justify-between gap-1 text-sm font-medium">
                       {f.libelle}{actuelle === code && <Badge ton="info">Actuelle</Badge>}
                     </span>
-                    <span className="montant text-2xl font-semibold">{formaterMontant(f.prix[plan])}</span>
+                    <span className="flex flex-wrap items-baseline gap-x-1">
+                      <span className="montant text-xl font-semibold xl:text-2xl">{formaterMontant(f.prix[plan], null)}</span>
+                      <span className="text-sm font-medium text-muted">FCFA</span>
+                    </span>
                     <span className="text-xs text-muted">{PLANS_ABONNEMENT[plan].periode} · {f.description}</span>
                     {tropPetite && <span className="text-xs text-danger">Vous avez {employes} employé(s) : ils seraient en lecture seule</span>}
                   </button>

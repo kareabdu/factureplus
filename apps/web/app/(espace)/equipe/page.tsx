@@ -1,10 +1,10 @@
 "use client";
 
 import {
-  annulerInvitation, changerRoleMembre, chargerSieges, DESCRIPTIONS_ROLE, formaterMontant, inviterMembre, LIBELLES_ROLE,
+  annulerInvitation, changerRoleMembre, chargerSieges, definirEmplacementsMembre, DESCRIPTIONS_ROLE, formaterMontant, inviterMembre, LIBELLES_ROLE,
   FORMULES, listerInvitations, listerMembres, retirerMembre, type RoleEquipe,
 } from "@factureplus/core";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
 import { Alerte, Badge, Bouton, Carte, Champ, EnTetePage, LienBouton, Liste, Modale, Vide } from "@/components/ui";
 import { useDonnees, useEquipe, useSession } from "@/lib/espace";
@@ -14,7 +14,8 @@ type RoleInvite = Exclude<RoleEquipe, "proprietaire">;
 
 /** Équipe (propriétaire) : membres, rôles, invitations par e-mail, formule (nombre d'utilisateurs). */
 export default function PageEquipe() {
-  const { equipeId } = useEquipe();
+  const { equipeId, emplacements } = useEquipe();
+  const actifs = emplacements.filter((x) => x.actif);
   const { userId } = useSession();
   const membres = useDonnees(() => listerMembres(supabase, equipeId), [equipeId]);
   const invitations = useDonnees(() => listerInvitations(supabase, equipeId), [equipeId]);
@@ -94,6 +95,23 @@ export default function PageEquipe() {
                       await action(() => retirerMembre(supabase, m.membre_id), `${m.nom} a été retiré.`);
                     }
                   }}>Retirer</Bouton>
+                  {actifs.length > 1 && (
+                    <div className="flex w-full flex-wrap items-center gap-1.5 text-sm">
+                      <span className="mr-1 text-muted">Emplacements :</span>
+                      <Pastille choisi={!m.emplacements} onClick={() => void action(() => definirEmplacementsMembre(supabase, m.membre_id, []), "Accès à tous les emplacements.")}>
+                        Tous
+                      </Pastille>
+                      {actifs.map((x) => {
+                        const choisi = !!m.emplacements?.includes(x.id);
+                        return (
+                          <Pastille key={x.id} choisi={choisi} onClick={() => {
+                            const liste = choisi ? (m.emplacements ?? []).filter((y) => y !== x.id) : [...(m.emplacements ?? []), x.id];
+                            void action(() => definirEmplacementsMembre(supabase, m.membre_id, liste), "Emplacements modifiés.");
+                          }}>{x.nom}</Pastille>
+                        );
+                      })}
+                    </div>
+                  )}
                 </>
               )}
             </li>
@@ -178,5 +196,15 @@ function FormInvitation({ ouverte, onFermer, onInviter }: {
         </div>
       </form>
     </Modale>
+  );
+}
+
+/** Emplacement accessible au membre (choisi) ou non : un toucher bascule. */
+function Pastille({ choisi, onClick, children }: { choisi: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={choisi} onClick={onClick}
+      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${choisi ? "border-primary bg-primary-soft text-primary" : "border-border text-muted hover:border-primary/40"}`}>
+      {children}
+    </button>
   );
 }

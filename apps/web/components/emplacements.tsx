@@ -14,8 +14,10 @@ export function ChoixEmplacement({ libelle = "Emplacement", valeur, onChange, to
   /** Ajoute « Tous les emplacements » (valeur null) */
   tous?: boolean; className?: string;
 }) {
-  const { emplacements, multiEmplacements } = useEquipe();
+  const { emplacements, multiEmplacements, emplacementsRestreints } = useEquipe();
   if (!multiEmplacements) return null;
+  // Membre limité à certains emplacements : jamais le total de tous
+  tous = tous && !emplacementsRestreints;
   return (
     <Liste libelle={libelle || undefined} className={className} value={valeur ?? ""} onChange={(e) => onChange(e.target.value || null)}>
       {tous && <option value="">Tous les emplacements</option>}

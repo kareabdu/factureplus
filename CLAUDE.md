@@ -104,7 +104,12 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   (2 900 / 29 000), Équipe jusqu'à 3 (4 900 / 49 000), Pro jusqu'à 10 (9 900 / 99 000) ; `profils.abonnement_formule`,
   `tarifs_formules()` = `FORMULES` (`regles-abonnement.ts`), montant `montant_paiement_abonnement(formule, plan)` ;
   changement appliqué dès le paiement (jours restants ajoutés) ; essai = utilisateurs illimités ; employé au-delà de la
-  formule = lecture seule (`prive.sieges_ok` dans `exiger_abonnement`).
+  formule = lecture seule (`prive.sieges_ok` dans `exiger_abonnement`). Emplacements actifs par formule : Solo 1,
+  Équipe 3, Pro illimité (`prive.emplacements_max`, déclencheur `c_limiter_emplacements` ; `FORMULES.emplacements`).
+  Accès par membre : `membres_equipe.emplacements` (null = tous, RPC `definir_emplacements_membre`, propriétaire) ;
+  mouvements de stock hors de ses emplacements refusés (`c_emplacement_autorise` sur `mouvements_stock`), stock et
+  mouvements des autres emplacements invisibles (RLS) ; `useEquipe` ne lui donne que ses emplacements
+  (`emplacementsRestreints`, jamais le total).
   Toute nouvelle table métier sensible doit recevoir `b_exiger_gestionnaire` et, si besoin, une RLS `prive.est_admin`.
 - **Abonnement** : `prive.etat_abonnement` (admin / actif / essai / expire, recopié dans `packages/core/src/regles-abonnement.ts`).
   Équipe dont le propriétaire est expiré = lecture seule : déclencheur `a_exiger_abonnement` sur chaque table métier
@@ -117,6 +122,10 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   Toute nouvelle table liée à une équipe par une clé « on delete restrict » doit y être ajoutée.
 - **Connexion** : e-mail (code à l'inscription), Google (web et mobile), Apple (iOS natif, `signInWithIdToken`).
   Pages publiques `/confidentialite` et `/assistance` (groupe `(legal)`), liées depuis l'app (exigence App Store).
+- **Modèles de documents** : 8 mises en page (`MODELES_DOCUMENT`, `impression.ts`), un modèle par type
+  (`parametres.modele_document` pour les factures, `modele_proforma` / `modele_bl`, null = celui des factures ;
+  `modeleDuType`). Mobile : vrai aperçu par `components/apercu-html.tsx` (react-native-webview, pincer pour zoomer ;
+  `.web.tsx` = cadre réduit), dans les paramètres, l'éditeur et la fiche d'un document.
 - **Liens courts des PDF** (WhatsApp) : `<site>/d/<code>` (redirection dans `next.config.ts`) → fonction Edge
   `lien-pdf` (sans JWT) → lien signé de 5 min. Codes dans `liens_documents` (RPC `lien_court_document`, 30 jours).
   Table technique de partage : volontairement sans `a_exiger_abonnement` (un compte expiré peut envoyer ses documents).

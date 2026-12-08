@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase';
 
 export default function FicheProduit() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { equipeId, parametres, multiEmplacements, emplacements, peut } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacements, peut, emplacementsRestreints } = useEquipe();
   const nomEmplacement = useNomEmplacement();
   const theme = useTheme();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
@@ -33,7 +33,9 @@ export default function FicheProduit() {
 
   if (erreur && !donnees) return <Ecran enTete><ErreurChargement message={erreur} reessayer={recharger} /></Ecran>;
   if (!donnees) return <ChargementPlein />;
-  const [p, mouvements, categories, parEmplacement] = donnees;
+  const [brut, mouvements, categories, parEmplacement] = donnees;
+  // Membre limité à certains emplacements : stock de ses emplacements seulement (pas le total)
+  const p = emplacementsRestreints ? { ...brut, quantite: [...parEmplacement.values()].reduce((s, q) => s + q, 0) } : brut;
   const categorie = categories.find((c) => c.id === p.categorie_id);
   const marge = p.prix_vente - p.prix_achat;
 

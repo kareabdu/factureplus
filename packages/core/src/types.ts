@@ -5,7 +5,7 @@ import type { TypeTaxe } from "./taxe";
 export type RoleEquipe = "proprietaire" | "admin" | "membre";
 
 /** Mise en page des factures, proformas et bons de livraison */
-export type ModeleDocument = "classique" | "bandeau" | "client" | "moderne";
+export type ModeleDocument = "classique" | "bandeau" | "client" | "moderne" | "elegant" | "colore" | "compact" | "sobre";
 
 export interface Profil {
   id: string;
@@ -26,6 +26,8 @@ export interface MonEquipe {
   id: string;
   nom: string;
   role: RoleEquipe;
+  /** Emplacements autorisés (null : tous) ; fixés par le propriétaire */
+  emplacements?: string[] | null;
 }
 
 export interface Parametres {
@@ -61,7 +63,11 @@ export interface Parametres {
   couleur_document: string;
   /** Vente / sortie au-delà du stock acceptée (quantité négative) ; sinon « Stock insuffisant ». */
   autoriser_stock_negatif: boolean;
+  /** Modèle des factures (et des autres documents sans modèle propre) */
   modele_document: ModeleDocument;
+  /** Modèle des proformas et des bons de livraison (null : celui des factures) */
+  modele_proforma?: ModeleDocument | null;
+  modele_bl?: ModeleDocument | null;
 }
 
 export type ParametresModifiables = Partial<Omit<Parametres, "equipe_id">>;

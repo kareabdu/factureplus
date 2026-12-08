@@ -1,44 +1,36 @@
 import {
   COULEURS_DOCUMENT, documentExemple, estCouleurValide, htmlDocument, MODELES_DOCUMENT, type ModeleDocument, type Parametres,
+  type TypeDocument,
 } from '@factureplus/core';
-import * as Print from 'expo-print';
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ApercuHtml } from '@/components/apercu-html';
 import { Icone } from '@/components/icone';
 import { SelecteurCouleur } from '@/components/selecteur-couleur';
 import { ThemedText } from '@/components/themed-text';
-import { Bouton } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { signalerErreur } from '@/lib/confirmer';
 
 /**
- * Choix du modèle de facture (4 mises en page) et de sa couleur, avec aperçu PDF d'une facture d'exemple.
- * Les miniatures schématisent chaque en-tête dans la couleur choisie.
+ * Choix du modèle d'un type de document (8 mises en page) et de sa couleur, avec un vrai aperçu en direct
+ * (document d'exemple rendu avec le même gabarit que le PDF). Les miniatures schématisent chaque en-tête.
  */
-export function ChoixModele({ modele, couleur, parametres, onChange }: {
+export function ChoixModele({ modele, couleur, parametres, onChange, type = 'facture', sansCouleur = false }: {
   modele: ModeleDocument;
   couleur: string;
   parametres: Parametres;
-  onChange: (c: { modele_document?: ModeleDocument; couleur_document?: string }) => void;
+  onChange: (c: { modele?: ModeleDocument; couleur_document?: string }) => void;
+  type?: TypeDocument;
+  /** Couleur réglée dans l'onglet Facture */
+  sansCouleur?: boolean;
 }) {
   const theme = useTheme();
-  const [apercu, setApercu] = useState(false);
   const accent = estCouleurValide(couleur) ? couleur : '#147A2E';
-
-  async function voirApercu() {
-    setApercu(true);
-    try {
-      const { document, lignes } = documentExemple(parametres);
-      await Print.printAsync({ html: htmlDocument({ document, lignes, parametres, modele, couleur: accent }) });
-    } catch (e) {
-      // Fermeture de l'aperçu sans imprimer : pas une erreur
-      if (!/cancel|annul/i.test((e as Error).message)) signalerErreur(e, 'Aperçu impossible');
-    } finally {
-      setApercu(false);
-    }
-  }
+  const html = useMemo(() => {
+    const { document, lignes } = documentExemple(parametres, type);
+    return htmlDocument({ document, lignes, parametres, modele, couleur: accent });
+  }, [parametres, type, modele, accent]);
 
   return (
     <View style={{ gap: Spacing.three }}>
@@ -46,10 +38,10 @@ export function ChoixModele({ modele, couleur, parametres, onChange }: {
         {MODELES_DOCUMENT.map((mo) => {
           const choisi = mo.code === modele;
           return (
-            <Pressable key={mo.code} onPress={() => onChange({ modele_document: mo.code })}
+            <Pressable key={mo.code} onPress={() => onChange({ modele: mo.code })}
               accessibilityRole="radio" accessibilityState={{ selected: choisi }} accessibilityLabel={`Modèle ${mo.libelle} : ${mo.description}`}
               style={[styles.carte, { borderColor: choisi ? accent : theme.border, borderWidth: choisi ? 2 : 1, backgroundColor: theme.backgroundElement }]}>
-              <Miniature modele={mo.code} couleur={accent} />
+              <Miniature modele={mo.code} couleur={mo.code === 'sobre' ? '#1F2933' : accent} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
                 {choisi && <Icone nom="valider" taille={16} couleur={accent} />}
                 <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>{mo.libelle}</ThemedText>
@@ -59,26 +51,33 @@ export function ChoixModele({ modele, couleur, parametres, onChange }: {
         })}
       </View>
 
-      <View style={{ gap: Spacing.two }}>
-        <ThemedText type="smallBold">Couleur</ThemedText>
-        <View style={styles.couleurs}>
-          {COULEURS_DOCUMENT.map((c) => {
-            const choisie = c.toLowerCase() === accent.toLowerCase();
-            return (
-              <Pressable key={c} onPress={() => onChange({ couleur_document: c })}
-                accessibilityRole="radio" accessibilityState={{ selected: choisie }} accessibilityLabel={`Couleur ${c}`}
-                style={[styles.pastille, { backgroundColor: c, borderColor: choisie ? theme.text : 'transparent' }]}>
-                {choisie && <Icone nom="valider" taille={16} couleur="#FFFFFF" />}
-              </Pressable>
-            );
-          })}
+      {!sansCouleur && (
+        <View style={{ gap: Spacing.two }}>
+          <ThemedText type="smallBold">Couleur</ThemedText>
+          <View style={styles.couleurs}>
+            {COULEURS_DOCUMENT.map((c) => {
+              const choisie = c.toLowerCase() === accent.toLowerCase();
+              return (
+                <Pressable key={c} onPress={() => onChange({ couleur_document: c })}
+                  accessibilityRole="radio" accessibilityState={{ selected: choisie }} accessibilityLabel={`Couleur ${c}`}
+                  style={[styles.pastille, { backgroundColor: c, borderColor: choisie ? theme.text : 'transparent' }]}>
+                  {choisie && <Icone nom="valider" taille={16} couleur="#FFFFFF" />}
+                </Pressable>
+              );
+            })}
+          </View>
+          {/* Couleur libre : palette native (iOS) ou grille de couleurs (Android) */}
+          <SelecteurCouleur couleur={accent} onChange={(c) => { if (estCouleurValide(c)) onChange({ couleur_document: c }); }}
+            libelle="Autre couleur" />
         </View>
-        {/* Couleur libre : palette native (iOS) ou grille de couleurs (Android) */}
-        <SelecteurCouleur couleur={accent} onChange={(c) => { if (estCouleurValide(c)) onChange({ couleur_document: c }); }}
-          libelle="Autre couleur" />
-      </View>
+      )}
 
-      <Bouton titre="Aperçu d'une facture" icone="document" variante="secondaire" onPress={voirApercu} chargement={apercu} />
+      <View style={{ gap: Spacing.two }}>
+        <ThemedText type="smallBold">Aperçu (pincez pour zoomer)</ThemedText>
+        <View style={{ borderRadius: Rayons.moyen, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, padding: Spacing.two, backgroundColor: theme.backgroundElement }}>
+          <ApercuHtml html={html} zoomable />
+        </View>
+      </View>
     </View>
   );
 }
@@ -125,6 +124,30 @@ function Miniature({ modele, couleur }: { modele: ModeleDocument; couleur: strin
           </View>
           <View style={{ marginTop: 6 }}>{textes()}</View>
         </>
+      );
+      break;
+    case 'elegant':
+      entete = (
+        <View style={{ alignItems: 'center', gap: 3 }}>
+          {trait(22, 3, '#6B7680')}{trait(30, 4, couleur)}{trait(10, 1, couleur)}
+          <View style={[styles.rangee, { width: '100%', marginTop: 4 }]}>{trait(12)}{trait(12)}{trait(12)}{trait(12, 3, couleur)}</View>
+        </View>
+      );
+      break;
+    case 'colore':
+      entete = (
+        <View style={[styles.rangee, { backgroundColor: couleur, margin: -6, marginBottom: 0, padding: 6 }]}>
+          <View style={{ gap: 2 }}>{trait(22, 3, '#FFFFFF')}{trait(16, 2, '#FFFFFFAA')}</View>
+          <View style={{ gap: 2, alignItems: 'flex-end' }}>{trait(20, 4, '#FFFFFF')}{trait(14, 3, '#FFFFFF')}</View>
+        </View>
+      );
+      break;
+    case 'compact':
+      entete = (
+        <View style={[styles.rangee, { borderBottomWidth: 1, borderColor: '#E3E7EA', paddingBottom: 3 }]}>
+          <View style={styles.rangee}><View style={{ width: 9, height: 9, borderRadius: 2, backgroundColor: couleur }} />{trait(18, 2, '#6B7680')}</View>
+          {trait(22, 2, couleur)}
+        </View>
       );
       break;
     default:

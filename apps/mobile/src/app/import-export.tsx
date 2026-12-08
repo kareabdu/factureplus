@@ -61,7 +61,8 @@ export default function ImportExport() {
       ]);
       if (format === 'pdf') {
         if (!parametres) throw new Error("Paramètres de l'entreprise indisponibles.");
-        await partagerHtmlEnPdf(htmlListeProduits({ produits, categories, parametres }), nomFichierPdfProduits());
+        const stocks = multiEmplacements ? await stocksParEmplacement(supabase, equipeId) : undefined;
+        await partagerHtmlEnPdf(htmlListeProduits({ produits, categories, parametres, emplacements: actifs, stocks }), nomFichierPdfProduits());
       } else {
         const stocks = multiEmplacements ? await stocksParEmplacement(supabase, equipeId) : undefined;
         await partagerTableur(format, tableauExportProduits(produits, categories, { emplacements: actifs, stocks }), nomFichierExportProduits());

@@ -24,7 +24,7 @@ export const FAQ_ACCUEIL = [
   { q: "FacturePlus fonctionne-t-il au Sénégal et en Afrique de l'Ouest ?",
     r: "Oui. FacturePlus est conçu pour les commerçants du Sénégal et d'Afrique de l'Ouest : montants en FCFA (ou votre devise), paiements Wave et Orange Money, envoi des factures par WhatsApp, assistance en français et en wolof." },
   { q: "Combien coûte FacturePlus ?",
-    r: "7 jours d'essai gratuit, puis selon le nombre d'utilisateurs : Solo (vous seul) 2 900 FCFA par mois, Équipe (jusqu'à 3) 4 900 FCFA, Pro (jusqu'à 10) 9 900 FCFA. À l'année, deux mois sont offerts. Toutes les fonctionnalités sont comprises ; paiement par Wave ou Orange Money (Max It)." },
+    r: "7 jours d'essai gratuit, puis selon la taille de votre commerce : Solo (vous seul, 1 boutique) 2 900 FCFA par mois, Équipe (3 utilisateurs, 3 boutiques ou dépôts) 4 900 FCFA, Pro (10 utilisateurs, boutiques illimitées) 9 900 FCFA. À l'année, deux mois sont offerts. Toutes les fonctionnalités sont comprises ; paiement par Wave ou Orange Money (Max It)." },
   { q: "Puis-je l'utiliser sur mon téléphone ?",
     r: "Oui : application iPhone et iPad sur l'App Store, version Android dans le navigateur (installable sur l'écran d'accueil) et site complet sur ordinateur. Vos données sont les mêmes partout." },
   { q: "Comment envoyer une facture par WhatsApp ?",

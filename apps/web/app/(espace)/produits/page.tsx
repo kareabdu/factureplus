@@ -19,7 +19,8 @@ function Produits() {
   const couts = peut("prix_achat");
   const router = useRouter();
   // Emplacement choisi : quantités de cet emplacement (sinon le total de l'entreprise)
-  const [emplacement, setEmplacement] = useState<string | null>(null);
+  const { emplacementsRestreints, emplacementCourant } = useEquipe();
+  const [emplacement, setEmplacement] = useState<string | null>(emplacementsRestreints ? emplacementCourant?.id ?? null : null);
   const stocks = useDonnees(() => (emplacement ? stocksDeLEmplacement(supabase, emplacement) : Promise.resolve(null)), [emplacement]);
   const params = useSearchParams();
   const [recherche, setRecherche] = useState("");

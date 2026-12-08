@@ -198,7 +198,7 @@ export default function Abonnement() {
             );
           })}
           <ThemedText type="small" themeColor="textSecondary">
-            Tout inclus dans chaque formule ; seul change le nombre d'utilisateurs (vous compris). Un changement de formule s'applique dès le paiement.
+            Tout inclus dans chaque formule ; seuls changent le nombre d'utilisateurs (vous compris) et de boutiques ou dépôts. Un changement de formule s'applique dès le paiement.
           </ThemedText>
           <ThemedText type="smallBold">Payer avec</ThemedText>
           <View style={{ flexDirection: 'row', gap: Spacing.two }} accessibilityRole="radiogroup">

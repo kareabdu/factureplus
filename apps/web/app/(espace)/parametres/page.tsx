@@ -1,10 +1,10 @@
 "use client";
 
-import { envoyerImageProduit, formaterNumero, modifierParametres, trouverDevise, TYPES_TAXE, type ModeleDocument, type Parametres, type TypeTaxe } from "@factureplus/core";
+import { envoyerImageProduit, formaterNumero, modifierParametres, trouverDevise, TYPES_TAXE, type ModeleDocument, type Parametres, type TypeDocument, type TypeTaxe } from "@factureplus/core";
 import { useState, type FormEvent } from "react";
 
 import { ChoixModele } from "@/components/choix-modele";
-import { Alerte, Bouton, Carte, Case, Champ, LienBouton, ChampUnite, ChoixDevise, Chargement, EnTetePage, Liste, Zone } from "@/components/ui";
+import { Alerte, Bouton, Carte, Case, Champ, LienBouton, ChampUnite, ChoixDevise, Chargement, EnTetePage, Liste, Segments, Zone } from "@/components/ui";
 import { useEquipe } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
 
@@ -21,6 +21,10 @@ function Formulaire({ p }: { p: Parametres }) {
   const [format, setFormat] = useState(p.format_numero);
   const [logo, setLogo] = useState(p.logo_url);
   const [modele, setModele] = useState<ModeleDocument>(p.modele_document ?? "classique");
+  // Proformas et bons de livraison : modèle propre ou celui des factures (null)
+  const [modeleProforma, setModeleProforma] = useState<ModeleDocument | null>(p.modele_proforma ?? null);
+  const [modeleBl, setModeleBl] = useState<ModeleDocument | null>(p.modele_bl ?? null);
+  const [typeModele, setTypeModele] = useState<TypeDocument>("facture");
   const [couleur, setCouleur] = useState(p.couleur_document);
   const [message, setMessage] = useState<{ type: "erreur" | "succes"; texte: string } | null>(null);
   const [chargement, setChargement] = useState(false);
@@ -41,7 +45,7 @@ function Formulaire({ p }: { p: Parametres }) {
         devise: String(f.get("devise")), symbole_devise: trouverDevise(String(f.get("devise")))?.symbole ?? p.symbole_devise,
         taxe_type: taxe, taxe_nom: String(f.get("taxe_nom") ?? p.taxe_nom), taxe_taux: Number(String(f.get("taxe_taux") ?? "0").replace(",", ".")) || 0,
         taxe_incluse: f.get("taxe_incluse") === "on", conditions_defaut: t("conditions_defaut"), pied_facture: t("pied_facture"),
-        couleur_document: couleur, modele_document: modele, logo_url: logo,
+        couleur_document: couleur, modele_document: modele, modele_proforma: modeleProforma, modele_bl: modeleBl, logo_url: logo,
       });
       await rafraichir();
       setMessage({ type: "succes", texte: "Paramètres enregistrés." });
@@ -113,9 +117,30 @@ function Formulaire({ p }: { p: Parametres }) {
             </>}
           </div>
         </Carte>
-        <Carte titre="Modèle de facture">
-          <ChoixModele modele={modele} couleur={couleur} parametres={{ ...p, logo_url: logo }}
-            onChange={(c) => { if (c.modele) setModele(c.modele); if (c.couleur) setCouleur(c.couleur); }} />
+        <Carte titre="Modèles de documents">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <Segments libelle="Type de document" valeur={typeModele} onChange={setTypeModele}
+              options={[{ valeur: "facture", libelle: "Facture" }, { valeur: "proforma", libelle: "Proforma" }, { valeur: "bl", libelle: "Bon de livraison" }]} />
+            {typeModele !== "facture" && (
+              <Case libelle="Même modèle que les factures"
+                checked={(typeModele === "proforma" ? modeleProforma : modeleBl) === null}
+                onChange={(e) => {
+                  const v = e.target.checked ? null : modele;
+                  if (typeModele === "proforma") setModeleProforma(v); else setModeleBl(v);
+                }} />
+            )}
+          </div>
+          {typeModele === "facture" || (typeModele === "proforma" ? modeleProforma : modeleBl) !== null ? (
+            <ChoixModele key={typeModele} type={typeModele} sansCouleur={typeModele !== "facture"}
+              modele={typeModele === "facture" ? modele : (typeModele === "proforma" ? modeleProforma : modeleBl) ?? modele}
+              couleur={couleur} parametres={{ ...p, logo_url: logo, modele_proforma: modeleProforma, modele_bl: modeleBl }}
+              onChange={(c) => {
+                if (c.modele) (typeModele === "facture" ? setModele : typeModele === "proforma" ? setModeleProforma : setModeleBl)(c.modele);
+                if (c.couleur) setCouleur(c.couleur);
+              }} />
+          ) : (
+            <p className="text-sm text-muted">Les {typeModele === "proforma" ? "proformas" : "bons de livraison"} utilisent le modèle des factures.</p>
+          )}
         </Carte>
         <Carte titre="Signature des factures">
           <div className="flex flex-wrap items-center justify-between gap-4">

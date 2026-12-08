@@ -270,4 +270,8 @@ test("abonnement par formule (même barème que le SQL)", async () => {
   assert.equal(formulePour(0), "solo");
   assert.equal(formulePour(2), "equipe");
   assert.equal(formulePour(3), "pro");
+  const { emplacementsMax } = await import("../src/regles-abonnement.ts");
+  assert.equal(emplacementsMax("solo"), 1);
+  assert.equal(emplacementsMax("equipe"), 3);
+  assert.equal(emplacementsMax("pro"), null);
 });

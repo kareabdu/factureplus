@@ -2,6 +2,7 @@
 
 import {
   COULEURS_DOCUMENT, documentExemple, estCouleurValide, htmlDocument, MODELES_DOCUMENT, type ModeleDocument, type Parametres,
+  type TypeDocument,
 } from "@factureplus/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -9,20 +10,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
  * Choix du modèle de facture et de sa couleur, avec un vrai aperçu (facture d'exemple rendue
  * avec le même gabarit que l'impression et le PDF mobile).
  */
-export function ChoixModele({ modele, couleur, parametres, onChange }: {
+export function ChoixModele({ modele, couleur, parametres, onChange, type = "facture", sansCouleur = false }: {
   modele: ModeleDocument;
+  /** Type de document montré dans les aperçus */
+  type?: TypeDocument;
+  /** Couleur réglée ailleurs (onglet Facture) */
+  sansCouleur?: boolean;
   couleur: string;
   parametres: Parametres;
   onChange: (c: { modele?: ModeleDocument; couleur?: string }) => void;
 }) {
   const [saisie, setSaisie] = useState(couleur);
   const accent = estCouleurValide(couleur) ? couleur : "#147A2E";
-  const exemple = useMemo(() => documentExemple(parametres), [parametres]);
+  const exemple = useMemo(() => documentExemple(parametres, type), [parametres, type]);
   const apercu = (m: ModeleDocument) => htmlDocument({ ...exemple, parametres, modele: m, couleur: accent });
 
   return (
     <div className="flex flex-col gap-5">
-      <div role="radiogroup" aria-label="Modèle de facture" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div role="radiogroup" aria-label="Modèle de document" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {MODELES_DOCUMENT.map((mo) => {
           const choisi = mo.code === modele;
           return (
@@ -38,7 +43,7 @@ export function ChoixModele({ modele, couleur, parametres, onChange }: {
         })}
       </div>
 
-      <div className="flex flex-col gap-2">
+      {!sansCouleur && <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">Couleur</span>
         <div className="flex flex-wrap items-center gap-2">
           {COULEURS_DOCUMENT.map((c) => {
@@ -63,13 +68,13 @@ export function ChoixModele({ modele, couleur, parametres, onChange }: {
               className={`h-8 w-24 rounded-lg border bg-surface px-2 font-mono text-sm text-foreground ${estCouleurValide(saisie) ? "border-border" : "border-danger"}`} />
           </label>
         </div>
-      </div>
+      </div>}
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">Aperçu</span>
         <div className="overflow-hidden rounded-xl border border-border bg-surface-retrait p-3">
           <div className="mx-auto w-full max-w-[460px]">
-            <PageReduite html={apercu(modele)} titre="Aperçu de la facture" />
+            <PageReduite html={apercu(modele)} titre="Aperçu du document" />
           </div>
         </div>
       </div>

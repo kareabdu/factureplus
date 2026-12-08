@@ -20,7 +20,7 @@ export default function PageFiche() {
 function Fiche() {
   const id = useSearchParams().get("id") ?? "";
   const router = useRouter();
-  const { equipeId, parametres, multiEmplacements, emplacements, peut } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacements, peut, emplacementsRestreints } = useEquipe();
   const nomEmplacement = useNomEmplacement();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   const [mouvement, setMouvement] = useState<TypeMouvement | null>(null);
@@ -33,7 +33,9 @@ function Fiche() {
 
   if (erreur && !donnees) return <Alerte>{erreur}</Alerte>;
   if (!donnees) return <Chargement />;
-  const [p, mouvements, parEmplacement] = donnees;
+  const [brut, mouvements, parEmplacement] = donnees;
+  // Membre limité à certains emplacements : stock de ses emplacements seulement (pas le total)
+  const p = emplacementsRestreints ? { ...brut, quantite: [...parEmplacement.values()].reduce((s, q) => s + q, 0) } : brut;
 
   async function supprimer() {
     if (!window.confirm(`Supprimer « ${p.nom} » ?`)) return;

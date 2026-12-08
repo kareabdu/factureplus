@@ -18,7 +18,17 @@ export const MODELES_DOCUMENT: { code: ModeleDocument; libelle: string; descript
   { code: "bandeau", libelle: "Bandeau", description: "Client en haut à droite, informations sur une ligne" },
   { code: "client", libelle: "Client en avant", description: "Client à gauche, informations en colonne à droite" },
   { code: "moderne", libelle: "Moderne", description: "En-tête sur fond gris, titre en couleur" },
+  { code: "elegant", libelle: "Élégant", description: "En-tête centré, filets fins, sans aplat de couleur" },
+  { code: "colore", libelle: "Coloré", description: "Grand bandeau de couleur, texte en blanc" },
+  { code: "compact", libelle: "Compact", description: "En-tête sur une ligne, petits caractères : idéal pour les longues listes" },
+  { code: "sobre", libelle: "Sobre", description: "Noir et blanc, économe en encre" },
 ];
+
+/** Modèle d'un type de document : celui choisi pour ce type, sinon celui des factures. */
+export function modeleDuType(p: Pick<Parametres, "modele_document" | "modele_proforma" | "modele_bl">, type: Document["type"]): ModeleDocument {
+  const propre = type === "proforma" ? p.modele_proforma : type === "bl" ? p.modele_bl : null;
+  return propre ?? p.modele_document ?? "classique";
+}
 
 /** Couleurs proposées (la couleur reste libre : tout code #RRVVBB). */
 export const COULEURS_DOCUMENT = [
@@ -47,11 +57,14 @@ export function htmlDocument(args: {
   couleur?: string;
 }): string {
   const { document: d, lignes, reglements = [], parametres: p } = args;
-  const modele: ModeleDocument = args.modele ?? p.modele_document ?? "classique";
-  const couleur = estCouleurValide(args.couleur) ? args.couleur : estCouleurValide(p.couleur_document) ? p.couleur_document : "#147A2E";
+  const modele: ModeleDocument = args.modele ?? modeleDuType(p, args.document.type);
+  // Sobre : tout en noir (économie d'encre)
+  const couleur = modele === "sobre" ? "#1f2933"
+    : estCouleurValide(args.couleur) ? args.couleur : estCouleurValide(p.couleur_document) ? p.couleur_document : "#147A2E";
   const m = (v: number) => formaterMontant(v, p.symbole_devise);
   const estBL = d.type === "bl";
   const estFacture = d.type === "facture";
+  const estProforma = d.type === "proforma";
   const titre = TITRES[d.type];
   const numero = d.numero ?? "Brouillon";
   const annule = d.statut === "annule";
@@ -59,9 +72,11 @@ export function htmlDocument(args: {
   // Montant mis en avant : solde dû (facture), total (proforma), rien (bon de livraison)
   const montantCle = estFacture ? resteAPayer(d) : d.total;
   const libelleMontantCle = estFacture ? "Solde dû" : "Total";
-  // « Montant dû » : échéance, sinon conditions, sinon « Dû à réception »
-  const conditions = d.echeance ? `Dû le ${dateFr(d.echeance)}`
+  // « Montant dû » : échéance, sinon conditions, sinon « Dû à réception » ; proforma : durée de validité de l'offre
+  const conditions = estProforma ? (d.echeance ? `Valable jusqu'au ${dateFr(d.echeance)}` : "Offre valable 30 jours")
+    : d.echeance ? `Dû le ${dateFr(d.echeance)}`
     : d.conditions?.trim() ? d.conditions.trim().split("\n")[0].slice(0, 40) : "Dû à réception";
+  const libelleConditions = estProforma ? "Validité" : "Montant dû";
 
   // --- Blocs communs ----------------------------------------------------------
   const initiale = (p.nom_entreprise.trim()[0] ?? "S").toUpperCase();
@@ -112,7 +127,7 @@ export function htmlDocument(args: {
         <div class="bandeau">
           ${info(titre, `<strong>${echapper(numero)}</strong> ${badgeAnnule}`)}
           ${info("Date", dateFr(d.date))}
-          ${estBL ? "" : info("Montant dû", echapper(conditions))}
+          ${estBL ? "" : info(libelleConditions, echapper(conditions))}
           ${estBL ? "" : info(libelleMontantCle, m(montantCle), "droite accent montant-cle")}
         </div>`;
       break;
@@ -127,7 +142,7 @@ export function htmlDocument(args: {
           ${client()}
           <div class="colonne-droite">
             ${info("Date", dateFr(d.date), "droite")}
-            ${estBL ? "" : info("Montant dû", echapper(conditions), "droite")}
+            ${estBL ? "" : info(libelleConditions, echapper(conditions), "droite")}
             ${info(titre, `<strong>${echapper(numero)}</strong> ${badgeAnnule}`, "droite")}
             ${estBL ? "" : info(libelleMontantCle, m(montantCle), "droite accent montant-cle")}
           </div>
@@ -143,13 +158,60 @@ export function htmlDocument(args: {
               <div class="numero-moyen">${echapper(numero)}</div>
               <div class="petit">${dateFr(d.date)}</div>
               ${estFacture && d.echeance ? `<div class="petit">Éch. : ${dateFr(d.echeance)}</div>` : ""}
+              ${estProforma ? `<div class="petit">${echapper(conditions)}</div>` : ""}
               ${estBL ? "" : `<div class="montant-cle accent">${m(montantCle)}</div>`}
             </div>
           </div>
         </div>
         ${client()}`;
       break;
-    default: // classique
+    case "elegant":
+      entete = `
+        <div class="centre">
+          ${p.logo_url ? logo : ""}
+          ${entreprise("grand centre")}
+          <div class="titre-elegant">${titre} ${badgeAnnule}</div>
+          <div class="filet"></div>
+        </div>
+        <div class="bandeau bandeau-centre">
+          ${info("N°", `<strong>${echapper(numero)}</strong>`)}
+          ${info("Date", dateFr(d.date))}
+          ${estBL ? "" : info(libelleConditions, echapper(conditions))}
+          ${estBL ? "" : info(libelleMontantCle, m(montantCle), "accent montant-cle")}
+        </div>
+        ${client()}`;
+      break;
+    case "colore":
+      entete = `
+        <div class="bande-couleur">
+          <div class="ligne-haut">
+            <div class="identite">${logo}${entreprise()}</div>
+            <div class="droite blanc">
+              <div class="titre-blanc">${titre} ${badgeAnnule}</div>
+              <div class="numero-moyen">${echapper(numero)}</div>
+              <div>${dateFr(d.date)}</div>
+              ${estBL ? "" : `<div class="montant-blanc">${m(montantCle)}</div>`}
+            </div>
+          </div>
+        </div>
+        <div class="ligne-haut espace-bas">
+          ${client()}
+          ${estBL ? "" : `<div class="colonne-droite">${info(libelleConditions, echapper(conditions), "droite")}</div>`}
+        </div>`;
+      break;
+    case "compact":
+      entete = `
+        <div class="ligne-haut compact-haut">
+          <div class="identite">${logo}${entreprise()}</div>
+          <div class="droite">
+            <div><span class="etiquette accent">${titre}</span> <strong>${echapper(numero)}</strong> ${badgeAnnule}</div>
+            <div class="petit">${dateFr(d.date)}${estBL ? "" : ` · ${echapper(conditions)}`}</div>
+            ${estBL ? "" : `<div class="montant-cle">${libelleMontantCle} : ${m(montantCle)}</div>`}
+          </div>
+        </div>
+        ${client()}`;
+      break;
+    default: // classique et sobre
       entete = `
         <div class="ligne-haut">
           <div class="identite">${logo}${entreprise()}</div>
@@ -157,6 +219,7 @@ export function htmlDocument(args: {
             <div class="info droite"><div class="etiquette accent">${titre}</div><div class="numero-grand">${echapper(numero)} ${badgeAnnule}</div></div>
             ${info("Date", dateFr(d.date), "droite")}
             ${estFacture && d.echeance ? info("Échéance", dateFr(d.echeance), "droite") : ""}
+            ${estProforma ? info(libelleConditions, echapper(conditions), "droite") : ""}
             ${estBL ? "" : info(libelleMontantCle, m(montantCle), "droite accent montant-cle")}
           </div>
         </div>
@@ -191,8 +254,10 @@ export function htmlDocument(args: {
   // place pour la signature du client sur un bon de livraison
   const signatureEntreprise = d.type === "facture" && p.signature_url
     ? `<div class="signature"><img src="${echapper(p.signature_url)}" alt="Signature"><div class="trait"></div><div class="legende">Signature</div></div>` : "";
-  const signatures = estBL || signatureEntreprise
-    ? `<div class="signatures">${estBL ? '<div class="signature-client">Signature du client :</div>' : ""}${signatureEntreprise}</div>` : "";
+  const zoneClient = estBL ? '<div class="signature-client">Signature du client :</div>'
+    : estProforma && d.statut !== "annule" ? '<div class="signature-client">Bon pour accord (date, signature et cachet du client) :</div>' : "";
+  const signatures = zoneClient || signatureEntreprise
+    ? `<div class="signatures">${zoneClient}${signatureEntreprise}</div>` : "";
 
   return `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -251,8 +316,35 @@ export function htmlDocument(args: {
   .signature .trait { width: 160px; border-top: 1px solid #d0d5da; margin-top: 4px; }
   .signature .legende { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #8a949e; margin-top: 2px; }
   .pied { margin-top: 24px; font-size: 9px; color: #8a949e; text-align: center; }
+  /* Élégant */
+  .centre { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .entreprise.centre { text-align: center; }
+  .titre-elegant { margin-top: 10px; font-size: 22px; letter-spacing: .35em; text-transform: uppercase; color: ${couleur}; font-weight: 300; }
+  .filet { width: 60px; border-top: 2px solid ${couleur}; margin: 6px 0 14px; }
+  .bandeau-centre { text-align: center; border-top: 1px solid #e3e7ea; border-bottom: 1px solid #e3e7ea; padding: 10px 0; }
+  .m-elegant { border-top: 0; }
+  .m-elegant table.lignes th { background: transparent; color: ${couleur}; border-bottom: 2px solid ${couleur}; }
+  /* Coloré */
+  .bande-couleur { background: ${couleur}; color: #fff; margin: -12mm -14mm 18px; padding: 12mm 14mm 14px; }
+  .bande-couleur .entreprise { color: rgba(255,255,255,.85); }
+  .bande-couleur .entreprise .nom, .blanc { color: #fff; }
+  .titre-blanc { font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .montant-blanc { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .m-colore .logo-vide { background: #fff; color: ${couleur}; }
+  /* Compact */
+  .m-compact { font-size: 10px; padding: 9mm 11mm 8mm; }
+  .compact-haut { padding-bottom: 8px; border-bottom: 1px solid #e3e7ea; margin-bottom: 10px; }
+  .m-compact .logo { width: 40px; height: 40px; }
+  .m-compact .logo-vide { font-size: 20px; }
+  .m-compact .client { margin: 0 0 10px; }
+  .m-compact table.lignes td { padding: 4px 6px; }
+  .m-compact table.lignes th { padding: 5px 6px; }
+  /* Sobre */
+  .m-sobre { border-top: 1px solid #1f2933; }
+  .m-sobre table.lignes th { background: #fff; color: #1f2933; border-top: 1px solid #1f2933; border-bottom: 1px solid #1f2933; }
+  .m-sobre .logo-vide { background: #fff; color: #1f2933; border: 1px solid #1f2933; }
 </style></head>
-<body><div class="page"><div class="contenu">
+<body><div class="page m-${modele}"><div class="contenu">
   ${entete}
   <table class="lignes">
     <thead><tr><th>Nom</th><th class="n">Qté</th><th>Unité</th>${estBL ? "" : '<th class="n">Prix</th><th class="n">Montant</th>'}</tr></thead>
@@ -270,7 +362,7 @@ export function htmlDocument(args: {
 }
 
 /** Document fictif pour l'aperçu des modèles dans les paramètres. */
-export function documentExemple(p: Parametres): { document: Document; lignes: LigneDocument[] } {
+export function documentExemple(p: Parametres, type: Document["type"] = "facture"): { document: Document; lignes: LigneDocument[] } {
   const aujourdhui = new Date();
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const lignes: LigneDocument[] = [
@@ -283,9 +375,11 @@ export function documentExemple(p: Parametres): { document: Document; lignes: Li
   return {
     lignes,
     document: {
-      id: "exemple", equipe_id: p.equipe_id, type: "facture", statut: "emis", numero: `${p.prefixe_facture}${aujourdhui.getFullYear()}-0001`,
+      id: "exemple", equipe_id: p.equipe_id, type, statut: "emis",
+      numero: `${type === "proforma" ? p.prefixe_proforma : type === "bl" ? p.prefixe_bl : p.prefixe_facture}${aujourdhui.getFullYear()}-0001`,
       date: iso(aujourdhui), echeance: iso(new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate() + 7)),
       client_id: null, client_nom: "Client exemple", client_telephone: "77 000 00 00", client_adresse: "Dakar",
+      livreur: type === "bl" ? "Moussa Diop" : null,
       conditions: null, notes: null, taxe_type: p.taxe_type, taxe_nom: p.taxe_nom, taxe_taux: p.taxe_taux, taxe_incluse: false,
       sous_total, base_taxable: sous_total, montant_taxe, total: sous_total + montant_taxe, montant_paye: 0,
       source_id: null, valide_le: null, created_at: aujourdhui.toISOString(),

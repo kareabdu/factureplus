@@ -17,13 +17,19 @@ export const PLANS_ABONNEMENT: Record<PlanAbonnement, { libelle: string; montant
 /** Formules selon le nombre d'utilisateurs (propriétaire compris) : identiques à public.tarifs_formules. */
 export type FormuleAbonnement = "solo" | "equipe" | "pro";
 
+/** emplacements : boutiques, dépôts… actifs (null = illimité), identique à prive.emplacements_max. */
 export const FORMULES: Record<FormuleAbonnement, {
-  libelle: string; utilisateurs: number; description: string; prix: Record<PlanAbonnement, number>;
+  libelle: string; utilisateurs: number; emplacements: number | null; description: string; prix: Record<PlanAbonnement, number>;
 }> = {
-  solo: { libelle: "Solo", utilisateurs: 1, description: "Vous seul", prix: { mensuel: 2900, annuel: 29000 } },
-  equipe: { libelle: "Équipe", utilisateurs: 3, description: "Jusqu'à 3 utilisateurs", prix: { mensuel: 4900, annuel: 49000 } },
-  pro: { libelle: "Pro", utilisateurs: 10, description: "Jusqu'à 10 utilisateurs", prix: { mensuel: 9900, annuel: 99000 } },
+  solo: { libelle: "Solo", utilisateurs: 1, emplacements: 1, description: "Vous seul, 1 boutique", prix: { mensuel: 2900, annuel: 29000 } },
+  equipe: { libelle: "Équipe", utilisateurs: 3, emplacements: 3, description: "3 utilisateurs, 3 boutiques ou dépôts", prix: { mensuel: 4900, annuel: 49000 } },
+  pro: { libelle: "Pro", utilisateurs: 10, emplacements: null, description: "10 utilisateurs, boutiques et dépôts illimités", prix: { mensuel: 9900, annuel: 99000 } },
 };
+
+/** Emplacements actifs permis par la formule (null = illimité). */
+export function emplacementsMax(formule: FormuleAbonnement | null | undefined): number | null {
+  return FORMULES[formule ?? "solo"].emplacements;
+}
 
 export const ORDRE_FORMULES: FormuleAbonnement[] = ["solo", "equipe", "pro"];
 

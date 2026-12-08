@@ -37,7 +37,8 @@ export default function Produits() {
   );
   const categories = useDonnees(() => listerCategories(supabase, equipeId), [equipeId]);
   // Emplacement choisi : quantités de cet emplacement (sinon le total de l'entreprise)
-  const [emplacement, setEmplacement] = useState<string | null>(null);
+  const { emplacementsRestreints, emplacementCourant } = useEquipe();
+  const [emplacement, setEmplacement] = useState<string | null>(emplacementsRestreints ? emplacementCourant?.id ?? null : null);
   const stocks = useDonnees(() => (emplacement ? stocksDeLEmplacement(supabase, emplacement) : Promise.resolve(null)), [emplacement]);
   const ici = stocks.donnees;
   const produits = (donnees ?? []).map((p) => (emplacement && ici ? { ...p, quantite: ici.get(p.id) ?? 0 } : p));

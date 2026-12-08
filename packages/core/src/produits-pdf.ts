@@ -21,6 +21,9 @@ export function htmlListeProduits(args: {
   categories: readonly Pick<Categorie, "id" | "nom">[];
   parametres: Parametres;
   date?: Date;
+  /** Plusieurs emplacements : une colonne de stock par emplacement (produit → emplacement → quantité) */
+  emplacements?: readonly { id: string; nom: string; principal: boolean }[];
+  stocks?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }): string {
   const { parametres: p, date = new Date() } = args;
   const couleur = /^#[0-9A-Fa-f]{6}$/.test(p.couleur_document ?? "") ? p.couleur_document : "#147A2E";
@@ -34,13 +37,22 @@ export function htmlListeProduits(args: {
   const valeurVente = produits.reduce((s, x) => s + Math.max(0, Number(x.quantite)) * x.prix_vente, 0);
   const ruptures = produits.filter((x) => Number(x.quantite) <= 0).length;
 
+  const emps = (args.emplacements?.length ?? 0) > 1
+    ? [...args.emplacements!].sort((a, b) => Number(b.principal) - Number(a.principal)) : [];
+  // Au-delà de deux emplacements : page en paysage pour garder les colonnes lisibles
+  const paysage = emps.length > 2;
+  const colonnesStock = (x: Produit) => emps.map((e) => {
+    const q = Number(args.stocks?.get(x.id)?.get(e.id) ?? 0);
+    return `<td class="n${q < 0 ? " rupture" : ""}">${formaterQuantite(q)}</td>`;
+  }).join("");
+
   const lignes = produits.map((x) => {
     const q = Number(x.quantite);
     const etat = q <= 0 ? "rupture" : x.seuil_alerte > 0 && q <= x.seuil_alerte ? "bas" : "";
     return `<tr>
       <td><div class="nom">${echapper(x.nom)}</div>${x.reference ? `<div class="ref">${echapper(x.reference)}</div>` : ""}</td>
       <td>${echapper(categorie(x))}</td>
-      <td class="n ${etat}">${formaterQuantite(q)} ${echapper(x.unite)}</td>
+      <td class="n ${etat}">${formaterQuantite(q)} ${echapper(x.unite)}</td>${colonnesStock(x)}
       <td class="n">${m(x.prix_vente)}</td>
       <td class="n">${m(x.prix_achat)}</td>
       <td class="n">${m(Math.max(0, q) * x.prix_achat)}</td>
@@ -53,7 +65,7 @@ export function htmlListeProduits(args: {
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liste des produits — ${echapper(p.nom_entreprise)}</title>
 <style>
-  @page { size: A4; margin: 14mm 12mm; }
+  @page { size: A4${paysage ? " landscape" : ""}; margin: 14mm 12mm; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10.5px; color: #1f2933;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -100,9 +112,9 @@ export function htmlListeProduits(args: {
     <div><div class="l">Valeur du stock (vente)</div><div class="v">${m(valeurVente)}</div></div>
   </div>
   <table>
-    <thead><tr><th>Produit</th><th>Catégorie</th><th class="n">Stock</th><th class="n">Prix de vente</th><th class="n">Prix d'achat</th><th class="n">Valeur stock</th></tr></thead>
-    <tbody>${lignes || '<tr><td colspan="6" style="text-align:center;color:#8a949e;padding:20px">Aucun produit</td></tr>'}</tbody>
+    <thead><tr><th>Produit</th><th>Catégorie</th><th class="n">${emps.length ? "Stock total" : "Stock"}</th>${emps.map((e) => `<th class="n">${echapper(e.nom)}</th>`).join("")}<th class="n">Prix de vente</th><th class="n">Prix d'achat</th><th class="n">Valeur stock</th></tr></thead>
+    <tbody>${lignes || '<tr><td colspan="${6 + emps.length}" style="text-align:center;color:#8a949e;padding:20px">Aucun produit</td></tr>'}</tbody>
   </table>
-  <div class="pied">Produits actifs · valeur du stock calculée au prix d'achat (stocks négatifs comptés à zéro) · FacturePlus</div>
+  <div class="pied">Produits actifs${emps.length ? " · stock par emplacement" : ""} · valeur du stock calculée au prix d'achat (stocks négatifs comptés à zéro) · FacturePlus</div>
 </body></html>`;
 }

@@ -44,7 +44,9 @@ export function ExportProduits({ equipeId }: { equipeId: string }) {
       ]);
       if (format === "pdf") {
         if (!parametres) throw new Error("Paramètres de l'entreprise indisponibles.");
-        await imprimerHtml(htmlListeProduits({ produits, categories, parametres }), nomFichierPdfProduits());
+        const stocks = multiEmplacements ? await stocksParEmplacement(supabase, equipeId) : undefined;
+        await imprimerHtml(htmlListeProduits({ produits, categories, parametres, emplacements: emplacementsActifs(emplacements), stocks }),
+          nomFichierPdfProduits());
       } else {
         // Plusieurs emplacements : une colonne de stock par emplacement
         const stocks = multiEmplacements ? await stocksParEmplacement(supabase, equipeId) : undefined;

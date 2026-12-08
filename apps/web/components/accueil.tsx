@@ -217,7 +217,7 @@ export function Accueil() {
         <section id="tarifs" className="scroll-mt-20 border-t border-border bg-surface py-20">
           <div className="mx-auto w-full max-w-6xl px-4">
             <EnTeteSection surTitre="Tarifs" titre="Un prix selon votre équipe, tout compris">
-              Toutes les fonctionnalités dans chaque formule : seul change le nombre d&apos;utilisateurs. Paiement par Wave ou Orange Money (Max It).
+              Toutes les fonctionnalités dans chaque formule : seuls changent le nombre d&apos;utilisateurs et de boutiques. Paiement par Wave ou Orange Money (Max It).
             </EnTeteSection>
             <div className="mt-8 flex justify-center">
               <div role="radiogroup" aria-label="Période" className="inline-flex gap-1 rounded-xl border border-border bg-background p-1">

@@ -1,5 +1,5 @@
 import {
-  annulerInvitation, changerRoleMembre, chargerSieges, DESCRIPTIONS_ROLE, formaterMontant, inviterMembre, LIBELLES_ROLE,
+  annulerInvitation, changerRoleMembre, chargerSieges, definirEmplacementsMembre, DESCRIPTIONS_ROLE, formaterMontant, inviterMembre, LIBELLES_ROLE,
   FORMULES, listerInvitations, listerMembres, retirerMembre, type RoleEquipe,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
@@ -22,7 +22,8 @@ const ROLES: { code: RoleInvite; libelle: string }[] = [
 
 /** Équipe (propriétaire) : membres, rôles, invitations par e-mail, formule. Changement de formule : sur le site. */
 export default function Equipe() {
-  const { equipeId } = useEquipe();
+  const { equipeId, emplacements } = useEquipe();
+  const actifs = emplacements.filter((x) => x.actif);
   const { userId } = useSession();
   const theme = useTheme();
   const membres = useDonnees(() => listerMembres(supabase, equipeId), [equipeId]);
@@ -96,6 +97,12 @@ export default function Equipe() {
           <View key={m.membre_id} style={{ gap: Spacing.one }}>
             <LigneListe icone="client" titre={`${m.nom}${m.user_id === userId ? ' (vous)' : ''}`} sousTitre={m.email}
               badge={<Badge libelle={LIBELLES_ROLE[m.role]} ton={m.role === 'proprietaire' ? 'info' : 'neutre'} />} />
+            {m.role !== 'proprietaire' && actifs.length > 1 && (
+              <Pastilles libelle="Emplacements" valeur={m.emplacements?.length === 1 ? m.emplacements[0] : m.emplacements?.length ? 'plusieurs' : ''}
+                options={[{ code: '', libelle: 'Tous' }, ...actifs.map((x) => ({ code: x.id, libelle: x.nom })),
+                  ...(m.emplacements && m.emplacements.length > 1 ? [{ code: 'plusieurs', libelle: `${m.emplacements.length} choisis` }] : [])]}
+                onChange={(v) => { if (v !== 'plusieurs') void action(() => definirEmplacementsMembre(supabase, m.membre_id, v ? [v] : []), 'Emplacements modifiés.'); }} />
+            )}
             {m.role !== 'proprietaire' && (
               <View style={{ flexDirection: 'row', gap: Spacing.two }}>
                 <View style={{ flex: 1 }}>

@@ -1,15 +1,16 @@
 import {
   calculerTotaux, chargerClient, choisirEmplacementDocument, CLIENT_DE_PASSAGE, chargerDocument, enregistrerDocument, envoyerImageProduit, formaterMontant, formaterQuantite, LIBELLES_TYPE_DOCUMENT,
-  statutAffiche, supprimerBrouillon, totalLigne, validerDocument,
+  documentExemple, htmlDocument, statutAffiche, supprimerBrouillon, totalLigne, validerDocument,
   type Document, type EnteteDocument, type ReglageTaxe, type TypeDocument,
 } from '@factureplus/core';
 import { libelleEnregistrementAuto, useEnregistrementAuto } from '@factureplus/core/react';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { ApercuHtml } from '@/components/apercu-html';
 import { ChampDate, versIso } from '@/components/champ-date';
 import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
@@ -120,6 +121,24 @@ export default function EditerDocument() {
   const dejaPaye = existant?.montant_paye ?? 0;
   const libelle = LIBELLES_TYPE_DOCUMENT[type];
 
+  // Aperçu du document tel qu'il sera imprimé (pincer pour zoomer), d'après la saisie en cours
+  const [apercu, setApercu] = useState(false);
+  const htmlApercu = useMemo(() => {
+    if (!apercu || !parametres) return '';
+    const base = existant ?? documentExemple(parametres, type).document;
+    const document = {
+      ...base, type, statut: existant?.statut ?? 'brouillon', numero: existant?.numero ?? null,
+      date: entete.date ?? aujourdhui(), echeance: entete.echeance ?? null,
+      client_nom: entete.client_nom?.trim() || CLIENT_DE_PASSAGE, client_telephone: entete.client_telephone ?? null,
+      client_adresse: entete.client_adresse ?? null, conditions: entete.conditions ?? parametres.conditions_defaut,
+      notes: entete.notes ?? null, images_notes: entete.images_notes ?? [],
+      taxe_type: taxe.taxe_type, taxe_nom: taxe.taxe_nom, taxe_taux: taxe.taxe_taux, taxe_incluse: taxe.taxe_incluse,
+      sous_total: totaux.sous_total, base_taxable: totaux.base_taxable, montant_taxe: totaux.montant_taxe, total: totaux.total,
+      montant_paye: dejaPaye,
+    };
+    return htmlDocument({ document, lignes: lignes.map((l) => ({ ...l, total: totalLigne(l) })), parametres });
+  }, [apercu, parametres, existant, type, entete, taxe, totaux, dejaPaye, lignes]);
+
   async function article(ligne?: Ligne) {
     const r = await editerArticle(ligne ?? null, type === 'facture');
     if (!r) return;
@@ -203,6 +222,9 @@ export default function EditerDocument() {
         <Bouton titre="Enregistrer les modifications" onPress={() => enregistrer('enregistrer')} chargement={action === 'enregistrer'} />
       )}>
         {erreur && <Alerte>{erreur}</Alerte>}
+        <Bouton titre={apercu ? "Masquer l'aperçu" : 'Aperçu du document'} icone="document" variante="secondaire"
+          onPress={() => setApercu((v) => !v)} />
+        {apercu && !!htmlApercu && <ApercuHtml html={htmlApercu} zoomable />}
         {brouillon && libelleEnregistrementAuto(auto.etat, auto.heure) && (
           <ThemedText type="small" themeColor={auto.etat === 'erreur' ? 'danger' : 'textSecondary'} style={{ textAlign: 'center' }}>
             {libelleEnregistrementAuto(auto.etat, auto.heure)}

@@ -1,5 +1,5 @@
 import {
-  annulerDocument, chargerDocument, documentModifiable, convertirProforma, formaterMontant, formaterQuantite,
+  annulerDocument, chargerDocument, htmlDocument, documentModifiable, convertirProforma, formaterMontant, formaterQuantite,
   LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, refuserProforma, resteAPayer, statutAffiche, supprimerReglement,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ApercuHtml } from '@/components/apercu-html';
 import { Badge, Bouton, BoutonIcone, Carte, ChargementPlein, Ecran, ErreurChargement, Info, LigneListe, Section } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
@@ -25,6 +26,8 @@ export default function VoirDocument() {
   const m = (v: number) => formaterMontant(v, symbole);
   const [occupe, setOccupe] = useState<string | null>(null);
   const { donnees, erreur, recharger } = useDonnees(() => chargerDocument(supabase, id), [id]);
+  // Aperçu du document tel qu'imprimé (pincer pour zoomer)
+  const [apercu, setApercu] = useState(false);
   useFocusEffect(useCallback(() => { void recharger(); }, [recharger]));
   // Version navigateur : PDF préparé à l'affichage du document (partage immédiat) ; rien dans l'application installée
   useFocusEffect(useCallback(() => { if (id) prechargerPdf(id); }, [id]));
@@ -78,6 +81,9 @@ export default function VoirDocument() {
           <ThemedText type="smallBold" style={{ fontSize: 22, lineHeight: 28 }}>{d.client_nom}</ThemedText>
           {d.client_telephone && <ThemedText type="small" themeColor="textSecondary">{d.client_telephone}</ThemedText>}
         </View>
+        <Bouton titre={apercu ? "Masquer l'aperçu" : 'Aperçu du document'} icone="document" variante="secondaire"
+          onPress={() => setApercu((v) => !v)} />
+        {apercu && parametres && <ApercuHtml html={htmlDocument({ document: d, lignes, reglements, parametres })} zoomable />}
 
         {d.type !== 'bl' && (
           <Carte>

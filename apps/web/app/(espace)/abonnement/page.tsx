@@ -208,7 +208,7 @@ function Abonnement() {
               })}
             </div>
             <p className="mt-3 text-sm text-muted">
-              Tout inclus dans chaque formule ; seule change le nombre d&apos;utilisateurs (vous compris).
+              Tout inclus dans chaque formule ; seuls changent le nombre d&apos;utilisateurs (vous compris) et de boutiques ou dépôts.
               {actuelle ? " Un changement de formule s'applique dès le paiement ; les jours déjà payés s'ajoutent à la fin." : ""}
             </p>
             <div className="mt-5 flex flex-col gap-4">

@@ -39,8 +39,10 @@ interface EtatEquipe {
   estAdmin: boolean;
   /** État d'accès (essai, abonné, expiré…) d'après le profil */
   abonnement: EtatAbonnement | null;
-  /** Emplacements de stock (principal d'abord), actifs et désactivés */
+  /** Emplacements de stock (principal d'abord), actifs et désactivés ; membre limité : ses emplacements seulement */
   emplacements: Emplacement[];
+  /** Membre limité par le propriétaire à certains emplacements (stock et ventes de ceux-ci seulement) */
+  emplacementsRestreints: boolean;
   /** Au moins deux emplacements actifs : l'interface propose les choix d'emplacement */
   multiEmplacements: boolean;
   /** Emplacement courant de l'appareil (ventes, achats, inventaires par défaut) */
@@ -123,6 +125,10 @@ export function EquipeProvider({
     void charger();
   }, [charger]);
 
+  // Membre limité à certains emplacements : il ne voit et n'utilise que ceux-là
+  const acces = equipe?.emplacements?.length ? equipe.emplacements : null;
+  const visibles = useMemo(() => (acces ? emplacements.filter((x) => acces.includes(x.id)) : emplacements), [acces, emplacements]);
+
   const valeur = useMemo<EtatEquipe>(() => ({
     chargement,
     erreur,
@@ -139,14 +145,16 @@ export function EquipeProvider({
     profil,
     estAdmin,
     abonnement: profil ? etatAbonnement(profil, estAdmin) : null,
-    emplacements,
-    multiEmplacements: plusieursEmplacements(emplacements),
-    emplacementCourant: emplacementParDefaut(emplacements, courantId),
+    emplacements: visibles,
+    emplacementsRestreints: !!acces,
+    // Limité : choix d'emplacement toujours affiché (ventes et stock de ses emplacements, jamais le total)
+    multiEmplacements: plusieursEmplacements(emplacements) || !!acces,
+    emplacementCourant: emplacementParDefaut(visibles, courantId),
     choisirEmplacementCourant,
     rafraichirEmplacements,
     supabase,
     rafraichir: charger,
-  }), [chargement, erreur, equipe, equipes, changerEquipe, parametres, profil, estAdmin, emplacements, courantId, choisirEmplacementCourant,
+  }), [chargement, erreur, equipe, equipes, changerEquipe, parametres, profil, estAdmin, emplacements, visibles, acces, courantId, choisirEmplacementCourant,
     rafraichirEmplacements, supabase, charger]);
 
   return <EquipeContext.Provider value={valeur}>{children}</EquipeContext.Provider>;

@@ -12,8 +12,10 @@ export function ChoixEmplacement({ libelle = 'Emplacement', valeur, onChange, to
   /** Ajoute « Tous » (valeur null) */
   tous?: boolean;
 }) {
-  const { emplacements, multiEmplacements } = useEquipe();
+  const { emplacements, multiEmplacements, emplacementsRestreints } = useEquipe();
   if (!multiEmplacements) return null;
+  // Membre limité à certains emplacements : jamais le total de tous
+  tous = tous && !emplacementsRestreints;
   const options = [
     ...(tous ? [{ code: '', libelle: 'Tous' }] : []),
     ...emplacements.filter((e) => e.actif || e.id === valeur).map((e) => ({ code: e.id, libelle: e.nom })),

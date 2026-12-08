@@ -13,6 +13,8 @@ export interface MembreEquipe {
   nom: string;
   email: string | null;
   depuis: string;
+  /** Emplacements autorisés (null : tous) */
+  emplacements: string[] | null;
 }
 
 export interface InvitationEquipe {
@@ -124,6 +126,11 @@ export async function changerRoleMembre(sb: SupabaseClient, membreId: string, ro
 /** Retire un membre (propriétaire) ou quitte la boutique (soi-même). */
 export async function retirerMembre(sb: SupabaseClient, membreId: string) {
   verifier(await sb.rpc("retirer_membre", { p_membre: membreId }));
+}
+
+/** Limite un membre à certains emplacements (liste vide : tous). */
+export async function definirEmplacementsMembre(sb: SupabaseClient, membreId: string, emplacements: string[]) {
+  verifier(await sb.rpc("definir_emplacements_membre", { p_membre: membreId, p_emplacements: emplacements }));
 }
 
 export async function journalEquipe(sb: SupabaseClient, equipeId: string, filtre: {

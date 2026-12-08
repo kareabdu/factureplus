@@ -1,5 +1,5 @@
 import {
-  envoyerImageProduit, formaterNumero, modifierParametres, trouverDevise, TYPES_TAXE, type ModeleDocument, type ParametresModifiables, type TypeTaxe,
+  envoyerImageProduit, formaterNumero, modifierParametres, trouverDevise, TYPES_TAXE, type ModeleDocument, type TypeDocument, type ParametresModifiables, type TypeTaxe,
 } from '@factureplus/core';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -25,6 +25,7 @@ export default function Parametres() {
   const [chargement, setChargement] = useState(false);
   if (!parametres) return <ChargementPlein />;
   const maj = (c: ParametresModifiables) => setS((v) => ({ ...v, ...c }));
+  const [typeModele, setTypeModele] = useState<TypeDocument>('facture');
   const texte = (cle: keyof ParametresModifiables) => (s[cle] as string | null | undefined) ?? '';
 
   async function logo() {
@@ -116,9 +117,25 @@ export default function Parametres() {
       </Section>
       </Ancre>
 
-      <Section titre="Modèle de facture">
-        <ChoixModele modele={(s.modele_document ?? 'classique') as ModeleDocument} couleur={s.couleur_document ?? '#147A2E'}
-          parametres={{ ...parametres, ...s } as typeof parametres} onChange={maj} />
+      <Section titre="Modèles de documents">
+        <Pastilles options={[{ code: 'facture', libelle: 'Facture' }, { code: 'proforma', libelle: 'Proforma' }, { code: 'bl', libelle: 'Bon de livraison' }]}
+          valeur={typeModele} onChange={setTypeModele} />
+        {typeModele !== 'facture' && (
+          <Interrupteur libelle="Même modèle que les factures"
+            valeur={(typeModele === 'proforma' ? s.modele_proforma : s.modele_bl) == null}
+            onChange={(meme) => maj(typeModele === 'proforma'
+              ? { modele_proforma: meme ? null : (s.modele_document ?? 'classique') }
+              : { modele_bl: meme ? null : (s.modele_document ?? 'classique') })} />
+        )}
+        {(typeModele === 'facture' || (typeModele === 'proforma' ? s.modele_proforma : s.modele_bl) != null) && (
+          <ChoixModele key={typeModele} type={typeModele} sansCouleur={typeModele !== 'facture'}
+            modele={((typeModele === 'proforma' ? s.modele_proforma : typeModele === 'bl' ? s.modele_bl : null) ?? s.modele_document ?? 'classique') as ModeleDocument}
+            couleur={s.couleur_document ?? '#147A2E'} parametres={{ ...parametres, ...s } as typeof parametres}
+            onChange={(c) => {
+              if (c.couleur_document) maj({ couleur_document: c.couleur_document });
+              if (c.modele) maj(typeModele === 'proforma' ? { modele_proforma: c.modele } : typeModele === 'bl' ? { modele_bl: c.modele } : { modele_document: c.modele });
+            }} />
+        )}
       </Section>
 
       <Section titre="Signature des factures">

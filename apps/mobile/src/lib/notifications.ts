@@ -2,7 +2,9 @@
 // Le jeton Expo de l'appareil est enregistré en base (RPC enregistrer_appareil_push) ; la fonction Edge
 // « push-stock » envoie les notifications quand une alerte de stock s'ouvre ou passe en rupture.
 // Version web : notifications.web.ts (sans effet).
-import { enregistrerAppareilPush, LIEN_APP_STORE, retirerAppareilPush, type DonneesNotificationStock } from '@factureplus/core';
+import {
+  enregistrerAppareilPush, LIEN_APP_STORE, retirerAppareilPush, type DonneesNotificationPaiement, type DonneesNotificationStock,
+} from '@factureplus/core';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -42,6 +44,12 @@ async function jetonAppareil(demander: boolean): Promise<string | null> {
     await Notifications.setNotificationChannelAsync(CANAL, {
       name: 'Alertes de stock',
       description: 'Produits en stock bas ou en rupture',
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+    // Administrateurs de la plateforme : paiements d'abonnement confirmés
+    await Notifications.setNotificationChannelAsync('abonnements', {
+      name: "Paiements d'abonnement",
+      description: 'Administration : paiements confirmés',
       importance: Notifications.AndroidImportance.HIGH,
     });
   }
@@ -123,8 +131,9 @@ export function useNotificationsStock(pret: boolean, equipeId: string | null, us
     const id = reponse.notification.request.identifier;
     if (traitee.current === id) return;
     traitee.current = id;
-    const donnees = reponse.notification.request.content.data as Partial<DonneesNotificationStock> | undefined;
+    const donnees = reponse.notification.request.content.data as Partial<DonneesNotificationStock | DonneesNotificationPaiement> | undefined;
     if (donnees?.type === 'stock' && donnees.produitId) router.push(`/produit/${donnees.produitId}`);
+    else if (donnees?.type === 'paiement') router.push('/admin');
     // Notification de mise à jour de l'app : ouvre la fiche FacturePlus de l'App Store
     else if ((donnees as { type?: string } | undefined)?.type === 'maj') void Linking.openURL(LIEN_APP_STORE);
     Notifications.clearLastNotificationResponse();

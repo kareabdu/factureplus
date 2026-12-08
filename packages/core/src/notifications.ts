@@ -9,6 +9,13 @@ export interface DonneesNotificationStock {
   url: string;
 }
 
+/** Notification aux administrateurs de la plateforme : paiement d'abonnement confirmé (ouvre l'administration). */
+export interface DonneesNotificationPaiement {
+  type: "paiement";
+  paiementId: string;
+  url: "/admin";
+}
+
 /** Enregistre (ou rattache au compte connecté) le jeton push Expo de cet appareil. */
 export async function enregistrerAppareilPush(sb: SupabaseClient, jeton: string, plateforme: "ios" | "android") {
   verifier(await sb.rpc("enregistrer_appareil_push", { p_jeton: jeton, p_plateforme: plateforme }));

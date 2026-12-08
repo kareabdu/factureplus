@@ -1,4 +1,5 @@
-// Envoi des notifications push de stock bas / rupture (file « notifications_push »).
+// Envoi des notifications push (file « notifications_push ») : stock bas / rupture aux membres de l'équipe,
+// paiement d'abonnement confirmé aux administrateurs de la plateforme (jetons choisis par la base).
 // Appelée par pg_net après chaque ajout dans la file (déclencheur prive.declencher_envoi_push), sans JWT :
 // elle n'accepte aucune donnée, se contente de vider la file (réservation « skip locked » en base : un appel
 // en double n'envoie rien deux fois). Les jetons refusés par Expo (appareil désinstallé) sont supprimés.
@@ -10,8 +11,11 @@ const TAILLE_LOT = 100;
 
 interface Notification {
   id: number;
-  produit_id: string;
-  niveau: "bas" | "rupture";
+  /** Absent avant la migration push_paiements : stock */
+  type?: "stock" | "paiement";
+  produit_id: string | null;
+  paiement_id?: string | null;
+  niveau: "bas" | "rupture" | null;
   titre: string;
   corps: string;
   jetons: string[];
@@ -24,7 +28,7 @@ interface Message {
   sound: "default";
   priority: "high";
   channelId: string;
-  data: { type: "stock"; produitId: string; url: string };
+  data: { type: "stock"; produitId: string; url: string } | { type: "paiement"; paiementId: string; url: "/admin" };
 }
 
 interface Ticket {
@@ -57,8 +61,9 @@ Deno.serve(async (req) => {
           body: n.corps,
           sound: "default" as const,
           priority: "high" as const,
-          channelId: "stock",
-          data: { type: "stock" as const, produitId: n.produit_id, url: `/produit/${n.produit_id}` },
+          ...(n.type === "paiement"
+            ? { channelId: "abonnements", data: { type: "paiement" as const, paiementId: n.paiement_id ?? "", url: "/admin" as const } }
+            : { channelId: "stock", data: { type: "stock" as const, produitId: n.produit_id ?? "", url: `/produit/${n.produit_id}` } }),
         },
       })));
 

@@ -39,6 +39,27 @@ export const COLONNES_PRODUITS: readonly ColonneProduit[] = [
   { champ: "actif", entete: "Actif", genre: "booleen", synonymes: ["actif", "active", "statut", "en vente"] },
 ];
 
+/**
+ * Emplacements (boutiques, dépôts) : à partir de deux, l'export ajoute une colonne de stock par emplacement
+ * (« Stock · Dépôt ») et l'import les lit ; une colonne « Emplacement » indique aussi où va la quantité d'une ligne.
+ * Sans ces colonnes, la quantité va dans l'emplacement principal.
+ */
+export interface EmplacementTableur {
+  id: string;
+  nom: string;
+  principal: boolean;
+}
+
+export const enteteStockEmplacement = (nom: string) => `Stock · ${nom}`;
+
+const SYNONYMES_EMPLACEMENT = ["emplacement", "boutique", "depot", "magasin", "entrepot", "lieu", "site", "point de vente"];
+
+/** Colonne de stock d'un emplacement : « Stock · Dépôt », « Stock Dépôt », « Quantité Dépôt » ou le nom seul. */
+function emplacementDeLEntete(n: string, emplacements: readonly EmplacementTableur[]): EmplacementTableur | undefined {
+  const nom = n.replace(/^(stock|quantite|qte|qty)\s+/, "");
+  return emplacements.find((e) => normaliserEntete(e.nom) === nom);
+}
+
 /** Nombre maximal de lignes par import (au-delà : découper le fichier). */
 export const MAX_LIGNES_IMPORT = 5000;
 
@@ -55,30 +76,50 @@ const cleNom = (s: string) => s.trim().toLocaleLowerCase("fr");
 // Export et modèle
 // ---------------------------------------------------------------------------
 
-const entetes = () => COLONNES_PRODUITS.map((c) => c.entete);
+/** Emplacements affichés en colonnes (à partir de deux), le principal d'abord. */
+const colonnesEmplacements = (emplacements: readonly EmplacementTableur[] = []) =>
+  emplacements.length > 1 ? [...emplacements].sort((a, b) => Number(b.principal) - Number(a.principal)) : [];
 
-/** Tableau d'export : une ligne par produit (actifs et inactifs), triée par nom. */
-export function tableauExportProduits(
-  produits: readonly Produit[], categories: readonly Pick<Categorie, "id" | "nom">[],
-): Tableau {
-  const nomsCategories = new Map(categories.map((c) => [c.id, c.nom]));
-  const lignes = [...produits].sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map((p) => COLONNES_PRODUITS.map((col): Cellule => {
-    switch (col.champ) {
-      case "categorie": return p.categorie_id ? nomsCategories.get(p.categorie_id) ?? null : null;
-      case "actif": return p.actif ? "Oui" : "Non";
-      case "prix_vente": case "prix_achat": case "quantite": case "seuil_alerte": return Number(p[col.champ]);
-      default: return p[col.champ] ?? null;
-    }
-  }));
-  return [entetes(), ...lignes];
+/** En-têtes : colonnes du produit, colonnes de stock par emplacement insérées après la quantité totale. */
+function entetes(emplacements: readonly EmplacementTableur[] = []): string[] {
+  const iQuantite = COLONNES_PRODUITS.findIndex((c) => c.champ === "quantite");
+  const base = COLONNES_PRODUITS.map((c) => c.entete);
+  return [...base.slice(0, iQuantite + 1), ...colonnesEmplacements(emplacements).map((e) => enteteStockEmplacement(e.nom)),
+    ...base.slice(iQuantite + 1)];
 }
 
-/** Modèle à remplir : en-têtes et deux lignes d'exemple. */
-export function tableauModeleProduits(): Tableau {
+/**
+ * Tableau d'export : une ligne par produit (actifs et inactifs), triée par nom.
+ * Avec plusieurs emplacements : une colonne de stock par emplacement (`stocks` : produit → emplacement → quantité).
+ */
+export function tableauExportProduits(
+  produits: readonly Produit[], categories: readonly Pick<Categorie, "id" | "nom">[],
+  options: { emplacements?: readonly EmplacementTableur[]; stocks?: ReadonlyMap<string, ReadonlyMap<string, number>> } = {},
+): Tableau {
+  const nomsCategories = new Map(categories.map((c) => [c.id, c.nom]));
+  const emps = colonnesEmplacements(options.emplacements);
+  const lignes = [...produits].sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map((p) => COLONNES_PRODUITS.flatMap((col): Cellule[] => {
+    switch (col.champ) {
+      case "categorie": return [p.categorie_id ? nomsCategories.get(p.categorie_id) ?? null : null];
+      case "actif": return [p.actif ? "Oui" : "Non"];
+      case "quantite": return [Number(p.quantite), ...emps.map((e) => Number(options.stocks?.get(p.id)?.get(e.id) ?? 0))];
+      case "prix_vente": case "prix_achat": case "seuil_alerte": return [Number(p[col.champ])];
+      default: return [p[col.champ] ?? null];
+    }
+  }));
+  return [entetes(options.emplacements), ...lignes];
+}
+
+/** Modèle à remplir : en-têtes et deux lignes d'exemple (stock réparti entre les emplacements s'il y en a plusieurs). */
+export function tableauModeleProduits(emplacements: readonly EmplacementTableur[] = []): Tableau {
+  const emps = colonnesEmplacements(emplacements);
+  const exemple = (debut: Cellule[], quantite: number, fin: Cellule[]): Cellule[] => emps.length
+    ? [...debut, null, ...emps.map((_, i) => (i === 0 ? quantite : 0)), ...fin]
+    : [...debut, quantite, ...fin];
   return [
-    entetes(),
-    ["Riz parfumé 25 kg", "RIZ-25", "6111234567890", "Alimentation", "Sac de 25 kg", "Sac", 17500, 15000, 40, 10, "Oui"],
-    ["Huile 1 L", "", "", "Alimentation", "", "Bouteille", 1500, 1200, 120, 24, "Oui"],
+    entetes(emplacements),
+    exemple(["Riz parfumé 25 kg", "RIZ-25", "6111234567890", "Alimentation", "Sac de 25 kg", "Sac", 17500, 15000], 40, [10, "Oui"]),
+    exemple(["Huile 1 L", "", "", "Alimentation", "", "Bouteille", 1500, 1200], 120, [24, "Oui"]),
   ];
 }
 
@@ -129,6 +170,10 @@ export interface ValeursImportProduit {
   quantite?: number;
   seuil_alerte?: number;
   actif?: boolean;
+  /** Colonne « Emplacement » : emplacement de la quantité de la ligne (sinon le principal) */
+  emplacement_id?: string;
+  /** Colonnes de stock par emplacement (remplacent la quantité totale) */
+  stocks?: { emplacement_id: string; quantite: number }[];
 }
 
 export interface LigneImportProduit {
@@ -148,6 +193,8 @@ export interface AnalyseImportProduits {
   colonnes: { entete: string; champ: ChampImportProduit }[];
   /** Intitulés non reconnus (ignorés) */
   colonnesIgnorees: string[];
+  /** Colonne « Emplacement » reconnue (emplacement de la quantité de chaque ligne) */
+  colonnesEmplacement?: string;
   lignes: LigneImportProduit[];
   /** Erreur qui empêche tout import (fichier vide, colonne obligatoire absente…) */
   erreur: string | null;
@@ -163,7 +210,9 @@ type ProduitExistant = Pick<Produit, "id" | "nom" | "reference" | "code_barres">
  * Correspondance avec un produit existant : par référence, puis code-barres, puis nom
  * (le nom seul ne suffit pas si les deux ont une référence différente, ni s'il est porté par plusieurs produits).
  */
-export function analyserImportProduits(tableau: Tableau, existants: readonly ProduitExistant[]): AnalyseImportProduits {
+export function analyserImportProduits(
+  tableau: Tableau, existants: readonly ProduitExistant[], emplacements: readonly EmplacementTableur[] = [],
+): AnalyseImportProduits {
   const analyse: AnalyseImportProduits = {
     colonnes: [], colonnesIgnorees: [], lignes: [], erreur: null, creations: 0, misesAJour: 0, enErreur: 0,
   };
@@ -172,14 +221,25 @@ export function analyserImportProduits(tableau: Tableau, existants: readonly Pro
 
   // Correspondance des colonnes
   const indexChamp = new Map<ChampImportProduit, number>();
+  const colonnesStock: { index: number; emplacement: EmplacementTableur; entete: string }[] = [];
+  let indexEmplacement: number | undefined;
   tableau[iEntete].forEach((c, i) => {
     const entete = texteCellule(c);
     if (!entete) return;
     const n = normaliserEntete(entete);
     const col = COLONNES_PRODUITS.find((x) => normaliserEntete(x.entete) === n || x.synonymes.includes(n));
+    // « Emplacement » (ou « Boutique », « Dépôt »…) : colonne du lieu, prioritaire sur un emplacement du même nom
+    const colonneLieu = !col && emplacements.length > 0 && SYNONYMES_EMPLACEMENT.includes(n) && indexEmplacement === undefined;
+    const emp = !col && !colonneLieu && emplacements.length ? emplacementDeLEntete(n, emplacements) : undefined;
     if (col && !indexChamp.has(col.champ)) {
       indexChamp.set(col.champ, i);
       analyse.colonnes.push({ entete, champ: col.champ });
+    } else if (colonneLieu) {
+      indexEmplacement = i;
+      analyse.colonnesEmplacement = entete;
+    } else if (emp && !colonnesStock.some((x) => x.emplacement.id === emp.id)) {
+      colonnesStock.push({ index: i, emplacement: emp, entete });
+      analyse.colonnes.push({ entete, champ: "quantite" });
     } else analyse.colonnesIgnorees.push(entete);
   });
   if (!indexChamp.has("nom") && !indexChamp.has("reference") && !indexChamp.has("code_barres")) {
@@ -234,6 +294,27 @@ export function analyserImportProduits(tableau: Tableau, existants: readonly Pro
           if (q >= 1e11) erreurs.push(`${col.entete} : quantité trop grande`);
           else (valeurs as Record<string, number>)[col.champ] = q;
         }
+      }
+    }
+
+    // Stock par emplacement : colonnes « Stock · … » (prioritaires sur la quantité totale), ou colonne « Emplacement »
+    const stocks: { emplacement_id: string; quantite: number }[] = [];
+    for (const cs of colonnesStock) {
+      const n = lireNombreCellule(cellules[cs.index]);
+      if (n === undefined) continue;
+      if (Number.isNaN(n)) erreurs.push(`${cs.entete} : « ${texteCellule(cellules[cs.index])} » n'est pas un nombre`);
+      else if (n < 0) erreurs.push(`${cs.entete} : valeur négative`);
+      else stocks.push({ emplacement_id: cs.emplacement.id, quantite: Math.round(n * 1000) / 1000 });
+    }
+    if (stocks.length) {
+      valeurs.stocks = stocks;
+      delete valeurs.quantite;
+    } else if (indexEmplacement !== undefined) {
+      const nom = texteCellule(cellules[indexEmplacement]);
+      if (nom) {
+        const emp = emplacements.find((e) => normaliserEntete(e.nom) === normaliserEntete(nom));
+        if (!emp) erreurs.push(`Emplacement « ${nom} » inconnu`);
+        else if (valeurs.quantite !== undefined) valeurs.emplacement_id = emp.id;
       }
     }
 

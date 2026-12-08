@@ -107,6 +107,21 @@ export async function stocksDeLEmplacement(sb: SupabaseClient, emplacementId: st
   return resultat;
 }
 
+/** Stock de tous les produits par emplacement (produit_id → emplacement_id → quantité), pour l'export */
+export async function stocksParEmplacement(sb: SupabaseClient, equipeId: string): Promise<Map<string, Map<string, number>>> {
+  const resultat = new Map<string, Map<string, number>>();
+  for (let debut = 0; ; debut += 1000) {
+    const page = verifier(await sb.from("stocks_emplacement").select("produit_id, emplacement_id, quantite")
+      .eq("equipe_id", equipeId).order("produit_id").range(debut, debut + 999)) ?? [];
+    for (const l of page as { produit_id: string; emplacement_id: string; quantite: number }[]) {
+      if (!resultat.has(l.produit_id)) resultat.set(l.produit_id, new Map());
+      resultat.get(l.produit_id)!.set(l.emplacement_id, Number(l.quantite));
+    }
+    if (page.length < 1000) break;
+  }
+  return resultat;
+}
+
 /** Transfert validé immédiatement (sortie de la source, entrée dans la destination). Renvoie son id. */
 export async function transfererStock(
   sb: SupabaseClient, equipeId: string, sourceId: string, destinationId: string,

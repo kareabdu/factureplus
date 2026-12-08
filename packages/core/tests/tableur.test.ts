@@ -166,3 +166,48 @@ test("import : fichiers inutilisables", () => {
   const gros = [["Nom"], ...Array.from({ length: 5001 }, (_, i) => [`P${i}`])];
   assert.match(analyserImportProduits(gros, []).erreur!, /5000/);
 });
+
+test("emplacements : export par emplacement, réimport, colonne Emplacement", () => {
+  const emps = [{ id: "d", nom: "Dépôt", principal: false }, { id: "b", nom: "Boutique", principal: true }];
+  const stocks = new Map([["p1", new Map([["b", 30], ["d", 10]])]]);
+  const t = tableauExportProduits(produits, [{ id: "c1", nom: "Alimentation" }], { emplacements: emps, stocks });
+  // Principal d'abord, juste après la quantité totale
+  assert.deepEqual(t[0].slice(8, 11), ["Quantité en stock", "Stock · Boutique", "Stock · Dépôt"]);
+  assert.deepEqual(t[2].slice(8, 11), [40, 30, 10]);
+  assert.deepEqual(t[1].slice(8, 11), [2.5, 0, 0]);
+  // Un seul emplacement : pas de colonne en plus
+  assert.equal(tableauExportProduits(produits, [], { emplacements: [emps[1]], stocks })[0].length, 11);
+
+  const a = analyserImportProduits(lireXlsx(ecrireXlsx(t)), produits, emps);
+  assert.equal(a.colonnesIgnorees.length, 0);
+  const riz = a.lignes.find((l) => l.produitId === "p1")!;
+  assert.deepEqual(riz.valeurs.stocks, [{ emplacement_id: "b", quantite: 30 }, { emplacement_id: "d", quantite: 10 }]);
+  assert.equal(riz.valeurs.quantite, undefined); // le total vient des emplacements
+
+  // Sans les emplacements de l'équipe, les colonnes sont ignorées (quantité totale → principal)
+  assert.deepEqual(analyserImportProduits(t, produits).colonnesIgnorees, ["Stock · Boutique", "Stock · Dépôt"]);
+
+  // Colonne « Emplacement » : la quantité de la ligne va dans cet emplacement
+  const b = analyserImportProduits([
+    ["Nom", "Quantité", "Stock Dépôt", "Boutique"],
+    ["Sucre", 5, 7, ""],
+  ], [], emps);
+  assert.equal(b.colonnes.find((c) => c.entete === "Stock Dépôt")?.champ, "quantite"); // « Stock <nom> » = colonne de stock
+  assert.equal(b.colonnesEmplacement, "Boutique"); // « Boutique » seul = colonne du lieu
+  assert.deepEqual(b.lignes[0].valeurs.stocks, [{ emplacement_id: "d", quantite: 7 }]);
+  const c = analyserImportProduits([
+    ["Nom", "Quantité", "Emplacement"],
+    ["Sucre", 5, "dépôt"],
+    ["Lait", 3, "Garage"],
+    ["Thé", 2, ""],
+  ], [], emps);
+  assert.equal(c.colonnesEmplacement, "Emplacement");
+  assert.equal(c.lignes[0].valeurs.emplacement_id, "d");
+  assert.deepEqual(c.lignes[1].erreurs, ["Emplacement « Garage » inconnu"]);
+  assert.equal(c.lignes[2].valeurs.emplacement_id, undefined);
+
+  // Modèle : stock dans le principal
+  const m = tableauModeleProduits(emps);
+  assert.deepEqual(m[1].slice(8, 11), [null, 40, 0]);
+  assert.equal(analyserImportProduits(m, [], emps).creations, 2);
+});

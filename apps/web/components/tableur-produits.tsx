@@ -2,7 +2,7 @@
 
 import {
   analyserImportProduits, ecrireTableur, htmlListeProduits, importerProduits, lignesAEnvoyer, listerCategories, listerProduits,
-  lireTableur, nomFichierExportProduits, nomFichierPdfProduits, tableauExportProduits, tableauModeleProduits, TYPE_MIME_TABLEUR,
+  lireTableur, nomFichierExportProduits, stocksParEmplacement, type Emplacement, nomFichierPdfProduits, tableauExportProduits, tableauModeleProduits, TYPE_MIME_TABLEUR,
   type AnalyseImportProduits, type BilanImportProduits, type FormatTableur, type Tableau,
 } from "@factureplus/core";
 import { useRef, useState } from "react";
@@ -25,12 +25,15 @@ function telecharger(format: FormatTableur, tableau: Tableau, nom: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Emplacements actifs (colonnes de stock de l'export, de l'import et du modèle) */
+const emplacementsActifs = (liste: Emplacement[]) => liste.filter((e) => e.actif);
+
 /** Boutons « Exporter » (Excel / CSV) : tous les produits de l'équipe, actifs et désactivés. */
 export function ExportProduits({ equipeId }: { equipeId: string }) {
   const [ouvert, setOuvert] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const { parametres } = useEquipe();
+  const { parametres, emplacements, multiEmplacements } = useEquipe();
 
   async function exporter(format: FormatTableur | "pdf") {
     setEnCours(true);
@@ -43,7 +46,10 @@ export function ExportProduits({ equipeId }: { equipeId: string }) {
         if (!parametres) throw new Error("Paramètres de l'entreprise indisponibles.");
         await imprimerHtml(htmlListeProduits({ produits, categories, parametres }), nomFichierPdfProduits());
       } else {
-        telecharger(format, tableauExportProduits(produits, categories), nomFichierExportProduits());
+        // Plusieurs emplacements : une colonne de stock par emplacement
+        const stocks = multiEmplacements ? await stocksParEmplacement(supabase, equipeId) : undefined;
+        telecharger(format, tableauExportProduits(produits, categories, { emplacements: emplacementsActifs(emplacements), stocks }),
+          nomFichierExportProduits());
       }
       setOuvert(false);
     } catch (e) {
@@ -85,6 +91,7 @@ function resume(valeurs: Record<string, unknown>) {
 
 /** Bouton « Importer » : modèle, choix du fichier, aperçu ligne par ligne, puis import. */
 export function ImportProduits({ equipeId, onImporte }: { equipeId: string; onImporte: () => void }) {
+  const { emplacements } = useEquipe();
   const [ouvert, setOuvert] = useState(false);
   const [fichier, setFichier] = useState<string | null>(null);
   const [analyse, setAnalyse] = useState<AnalyseImportProduits | null>(null);
@@ -109,7 +116,7 @@ export function ImportProduits({ equipeId, onImporte }: { equipeId: string; onIm
     try {
       const tableau = lireTableur(f.name, new Uint8Array(await f.arrayBuffer()));
       const existants = await listerProduits(supabase, equipeId, { inactifs: true });
-      const a = analyserImportProduits(tableau, existants);
+      const a = analyserImportProduits(tableau, existants, emplacementsActifs(emplacements));
       setFichier(f.name);
       setAnalyse(a);
       setErreursSeules(a.enErreur > 0);
@@ -166,8 +173,8 @@ export function ImportProduits({ equipeId, onImporte }: { equipeId: string; onIm
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted">Modèle :</span>
-              <Bouton variante="discret" icone="telecharger" onClick={() => telecharger("xlsx", tableauModeleProduits(), "modele-produits")}>Excel</Bouton>
-              <Bouton variante="discret" icone="telecharger" onClick={() => telecharger("csv", tableauModeleProduits(), "modele-produits")}>CSV</Bouton>
+              <Bouton variante="discret" icone="telecharger" onClick={() => telecharger("xlsx", tableauModeleProduits(emplacementsActifs(emplacements)), "modele-produits")}>Excel</Bouton>
+              <Bouton variante="discret" icone="telecharger" onClick={() => telecharger("csv", tableauModeleProduits(emplacementsActifs(emplacements)), "modele-produits")}>CSV</Bouton>
             </div>
             <input ref={champ} type="file" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void lire(f); }} />
@@ -185,6 +192,7 @@ export function ImportProduits({ equipeId, onImporte }: { equipeId: string; onIm
                 </div>
                 <p className="text-xs text-muted">
                   Colonnes reconnues : {analyse.colonnes.map((c) => c.entete).join(", ")}
+                  {analyse.colonnesEmplacement && <> · emplacement : {analyse.colonnesEmplacement}</>}
                   {analyse.colonnesIgnorees.length > 0 && <> · ignorées : {analyse.colonnesIgnorees.join(", ")}</>}
                 </p>
                 {analyse.enErreur > 0 && (

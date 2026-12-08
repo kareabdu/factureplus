@@ -1,6 +1,6 @@
 import {
   analyserImportProduits, ecrireTableur, htmlListeProduits, importerProduits, lignesAEnvoyer, listerCategories, listerProduits,
-  lireTableur, nomFichierExportProduits, nomFichierPdfProduits, tableauExportProduits, tableauModeleProduits, TYPE_MIME_TABLEUR,
+  lireTableur, nomFichierExportProduits, nomFichierPdfProduits, stocksParEmplacement, tableauExportProduits, tableauModeleProduits, TYPE_MIME_TABLEUR,
   type AnalyseImportProduits, type BilanImportProduits, type FormatTableur, type Tableau,
 } from '@factureplus/core';
 import * as DocumentPicker from 'expo-document-picker';
@@ -40,7 +40,9 @@ async function partagerTableur(format: FormatTableur, tableau: Tableau, nom: str
 
 /** Import et export du catalogue produits (Excel .xlsx ou CSV). */
 export default function ImportExport() {
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, emplacements, multiEmplacements } = useEquipe();
+  // Plusieurs emplacements : une colonne de stock par emplacement (export, modèle, import)
+  const actifs = emplacements.filter((e) => e.actif);
   const theme = useTheme();
   const [exportEnCours, setExportEnCours] = useState<FormatTableur | 'pdf' | null>(null);
   const [lecture, setLecture] = useState(false);
@@ -61,7 +63,8 @@ export default function ImportExport() {
         if (!parametres) throw new Error("Paramètres de l'entreprise indisponibles.");
         await partagerHtmlEnPdf(htmlListeProduits({ produits, categories, parametres }), nomFichierPdfProduits());
       } else {
-        await partagerTableur(format, tableauExportProduits(produits, categories), nomFichierExportProduits());
+        const stocks = multiEmplacements ? await stocksParEmplacement(supabase, equipeId) : undefined;
+        await partagerTableur(format, tableauExportProduits(produits, categories, { emplacements: actifs, stocks }), nomFichierExportProduits());
       }
     } catch (e) {
       signalerErreur(e, 'Export impossible');
@@ -85,7 +88,7 @@ export default function ImportExport() {
         ? new Uint8Array(await doc.file.arrayBuffer())
         : await new File(doc.uri).bytes();
       const tableau = lireTableur(doc.name, octets);
-      const a = analyserImportProduits(tableau, await listerProduits(supabase, equipeId, { inactifs: true }));
+      const a = analyserImportProduits(tableau, await listerProduits(supabase, equipeId, { inactifs: true }), actifs);
       setFichier(doc.name);
       setAnalyse(a);
       setErreursSeules(a.enErreur > 0);
@@ -141,9 +144,9 @@ export default function ImportExport() {
           actuelle. La quantité en stock est enregistrée comme un ajustement de stock.
         </ThemedText>
         <LigneListe icone="tableur" titre="Télécharger le modèle Excel"
-          onPress={() => partagerTableur('xlsx', tableauModeleProduits(), 'modele-produits').catch((e) => signalerErreur(e))} />
+          onPress={() => partagerTableur('xlsx', tableauModeleProduits(actifs), 'modele-produits').catch((e) => signalerErreur(e))} />
         <LigneListe icone="tableur" titre="Télécharger le modèle CSV"
-          onPress={() => partagerTableur('csv', tableauModeleProduits(), 'modele-produits').catch((e) => signalerErreur(e))} />
+          onPress={() => partagerTableur('csv', tableauModeleProduits(actifs), 'modele-produits').catch((e) => signalerErreur(e))} />
         <Bouton titre={analyse ? 'Choisir un autre fichier' : 'Choisir un fichier'} icone="importer"
           variante={analyse ? 'secondaire' : 'primaire'} chargement={lecture} onPress={choisirFichier} />
       </Section>
@@ -168,6 +171,7 @@ export default function ImportExport() {
               </View>
               <ThemedText type="small" themeColor="textSecondary">
                 {`Colonnes reconnues : ${analyse.colonnes.map((c) => c.entete).join(', ')}`
+                  + (analyse.colonnesEmplacement ? `\nEmplacement : ${analyse.colonnesEmplacement}` : '')
                   + (analyse.colonnesIgnorees.length ? `\nIgnorées : ${analyse.colonnesIgnorees.join(', ')}` : '')}
               </ThemedText>
               {analyse.enErreur > 0 && (

@@ -277,9 +277,9 @@ export function htmlDocument(args: {
   .identite { display: flex; gap: 14px; align-items: flex-start; }
   .logo { width: 64px; height: 64px; object-fit: contain; border-radius: 4px; flex-shrink: 0; }
   .logo-vide { background: ${couleur}; color: #fff; font-size: 32px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-  .entreprise { color: #5b6670; font-size: 10px; }
-  .entreprise .nom { color: #1f2933; font-size: 14px; font-weight: 700; letter-spacing: .03em; }
-  .entreprise .nom.grand { font-size: 17px; }
+  .entreprise { color: #5b6670; font-size: 12px; line-height: 1.5; }
+  .entreprise .nom { color: #1f2933; font-size: 18px; font-weight: 700; letter-spacing: .03em; line-height: 1.25; margin-bottom: 2px; }
+  .entreprise .nom.grand { font-size: 22px; }
   .client { margin: 4px 0 22px; color: #5b6670; font-size: 10px; }
   .client.droite { text-align: right; margin: 0; }
   .client-nom { color: #1f2933; font-size: 13px; font-weight: 700; }
@@ -336,6 +336,8 @@ export function htmlDocument(args: {
   .compact-haut { padding-bottom: 8px; border-bottom: 1px solid #e3e7ea; margin-bottom: 10px; }
   .m-compact .logo { width: 40px; height: 40px; }
   .m-compact .logo-vide { font-size: 20px; }
+  .m-compact .entreprise { font-size: 11px; }
+  .m-compact .entreprise .nom { font-size: 16px; }
   .m-compact .client { margin: 0 0 10px; }
   .m-compact table.lignes td { padding: 4px 6px; }
   .m-compact table.lignes th { padding: 5px 6px; }

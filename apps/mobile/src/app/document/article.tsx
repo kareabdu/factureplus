@@ -12,7 +12,7 @@ import { Alerte, Bouton, Ecran, ListeOptions } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useEquipe } from '@/lib/espace';
-import { abandonner, lireLigneInitiale, repondre, scannerCode } from '@/lib/selection';
+import { abandonner, lireLigneInitiale, repondre, repondreSansNaviguer, scannerCode, type LigneEditee } from '@/lib/selection';
 import { supabase } from '@/lib/supabase';
 
 /** Saisie d'une ligne : produit du catalogue ou désignation libre, prix, quantité, unité. */
@@ -48,12 +48,24 @@ export default function Article() {
   // Un article libre identique à la saisie n'est pas reproposé
   const articles = articlesLibres.filter((a) => a.designation.toLowerCase() !== designation.trim().toLowerCase());
 
-  // Fermeture par geste ou retour : l'éditeur ne reçoit rien
-  useEffect(() => () => { if (!repondu.current) abandonner('article'); }, []);
-
   const prixUnitaire = lireMontant(prix) ?? 0;
   const qte = lireQuantite(quantite) ?? 0;
   const total = totalLigne({ prix_unitaire: prixUnitaire, quantite: qte });
+
+  // Ligne complète (désignation, quantité, prix lisible) : enregistrée aussi à la fermeture par geste ou retour
+  const ligneValide: LigneEditee | null = designation.trim() && qte > 0 && !(lireMontant(prix) == null && prix.trim())
+    ? { produit_id: produitId, designation: designation.trim(), unite: unite.trim() || null, prix_unitaire: prixUnitaire,
+        quantite: qte, taxable, stock }
+    : null;
+  const derniereLigne = useRef<LigneEditee | null>(null);
+  useEffect(() => { derniereLigne.current = ligneValide; });
+
+  // Fermeture par geste ou retour : la ligne complète est ajoutée (ou modifiée), sinon l'éditeur ne reçoit rien
+  useEffect(() => () => {
+    if (repondu.current) return;
+    if (derniereLigne.current) repondreSansNaviguer('article', { action: 'enregistrer', ligne: derniereLigne.current });
+    else abandonner('article');
+  }, []);
 
   function choisir(p: Produit) {
     setProduitId(p.id);
@@ -91,11 +103,7 @@ export default function Article() {
     if (!(qte > 0)) return setErreur('Saisissez une quantité.');
     if (lireMontant(prix) == null && prix.trim()) return setErreur('Prix invalide.');
     repondu.current = true;
-    repondre('article', {
-      action: 'enregistrer',
-      ligne: { produit_id: produitId, designation: designation.trim(), unite: unite.trim() || null, prix_unitaire: prixUnitaire,
-        quantite: qte, taxable, stock },
-    });
+    repondre('article', { action: 'enregistrer', ligne: ligneValide });
   }
 
   function supprimer() {

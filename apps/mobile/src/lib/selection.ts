@@ -25,6 +25,13 @@ export function repondre(cle: string, valeur: unknown) {
   if (router.canGoBack()) router.back();
 }
 
+/** Réponse donnée à la fermeture de l'écran (geste, bouton retour) : sans navigation supplémentaire. */
+export function repondreSansNaviguer(cle: string, valeur: unknown) {
+  const r = enAttente.get(cle);
+  enAttente.delete(cle);
+  r?.(valeur);
+}
+
 /** Abandon (écran fermé par geste) sans navigation supplémentaire. */
 export function abandonner(cle: string) {
   const r = enAttente.get(cle);

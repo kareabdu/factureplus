@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { verifier } from "./erreurs";
-import type { MoyenPaiementAbonnement, PlanAbonnement } from "./regles-abonnement";
+import type { FormuleAbonnement, MoyenPaiementAbonnement, PlanAbonnement } from "./regles-abonnement";
 
 // ---------------------------------------------------------------------------
 // Paiement (fonctions Edge Unitech Pay)
@@ -13,9 +13,8 @@ export interface PaiementAbonnement {
   montant: number;
   moyen: MoyenPaiementAbonnement | "orange_qr" | "manuel";
   statut: "en_attente" | "paye" | "echoue" | "annule";
-  /** abonnement (avec ses sièges) ou sièges ajoutés en cours d'abonnement */
-  type?: "abonnement" | "sieges";
-  sieges?: number;
+  /** Formule payée (nombre d'utilisateurs) */
+  formule?: FormuleAbonnement;
   reference: string | null;
   created_at: string;
   paye_le: string | null;
@@ -63,8 +62,8 @@ export function lancerPaiementAbonnement(
   sb: SupabaseClient,
   saisie: {
     plan: PlanAbonnement; moyen: MoyenPaiementAbonnement; retour?: string;
-    /** sieges : ajout de sièges au prorata de l'abonnement en cours */
-    type?: "abonnement" | "sieges"; sieges?: number;
+    /** Formule (Solo, Équipe, Pro) : appliquée dès le paiement */
+    formule: FormuleAbonnement;
   },
 ): Promise<ReponsePaiement> {
   return appelerFonction(sb, "unitech-paiement", saisie);

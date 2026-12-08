@@ -1,4 +1,4 @@
-import { formaterMontant, PLANS_ABONNEMENT } from "@factureplus/core";
+import { FORMULES, formaterMontant } from "@factureplus/core";
 import Link from "next/link";
 
 import { BadgeAppStore } from "@/components/badge-app-store";
@@ -76,9 +76,10 @@ export function PageVitrine({ c }: { c: ContenuVitrine }) {
             ))}
           </ol>
           <p className="mt-8 text-muted">
-            Tarif unique, tout compris : <strong className="text-foreground">{formaterMontant(PLANS_ABONNEMENT.mensuel.montant)} par mois</strong>{" "}
-            ou <strong className="text-foreground">{formaterMontant(PLANS_ABONNEMENT.annuel.montant)} par an</strong>, après 7 jours d&apos;essai gratuit.
-            Paiement par Wave ou Orange Money.
+            Tout compris, selon le nombre d&apos;utilisateurs, après 7 jours d&apos;essai gratuit :{" "}
+            {Object.values(FORMULES).map((f, i) => (
+              <span key={f.libelle}>{i > 0 ? ", " : ""}<strong className="text-foreground">{f.libelle} {formaterMontant(f.prix.mensuel)} par mois</strong> ({f.description.toLowerCase()})</span>
+            ))}. Deux mois offerts à l&apos;année ; paiement par Wave ou Orange Money.
           </p>
         </section>
 

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { verifier } from "./erreurs";
-import type { PlanAbonnement } from "./regles-abonnement";
+import type { FormuleAbonnement, PlanAbonnement } from "./regles-abonnement";
 import type { RoleEquipe } from "./types";
 
 /** Équipe à plusieurs : membres, invitations par e-mail, sièges, journal d'activité. */
@@ -33,6 +33,9 @@ export interface MonInvitation {
 }
 
 export interface SiegesEquipe {
+  /** Formule du propriétaire */
+  formule: FormuleAbonnement;
+  /** Employés permis par la formule */
   payes: number;
   employes: number;
   invitations: number;
@@ -87,6 +90,7 @@ export async function listerInvitations(sb: SupabaseClient, equipeId: string): P
 export async function chargerSieges(sb: SupabaseClient, equipeId: string): Promise<SiegesEquipe> {
   const s = verifier(await sb.rpc("sieges_equipe", { p_equipe: equipeId })) as Record<string, unknown>;
   return {
+    formule: (s.formule as FormuleAbonnement | null) ?? "solo",
     payes: Number(s.payes ?? 0), employes: Number(s.employes ?? 0), invitations: Number(s.invitations ?? 0),
     illimite: !!s.illimite, etat: String(s.etat ?? ""), plan: (s.plan as PlanAbonnement | null) ?? null, fin: (s.fin as string | null) ?? null,
   };

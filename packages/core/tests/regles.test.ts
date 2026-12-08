@@ -259,14 +259,15 @@ test("équipe : droits par rôle (mêmes règles que la base)", async () => {
   assert.equal(peutRole(null, "ventes"), false);
 });
 
-test("abonnement par siège : renouvellement et prorata (même règle que le SQL)", async () => {
-  const { montantAbonnement, montantSiegesProrata } = await import("../src/regles-abonnement.ts");
-  assert.equal(montantAbonnement("mensuel", 2), 5900);
-  assert.equal(montantAbonnement("annuel", 1), 44000);
-  assert.equal(montantAbonnement("mensuel"), 2900);
-  const auj = new Date(2026, 11, 6);
-  assert.equal(montantSiegesProrata("mensuel", 1, "2026-12-26", auj), 1000); // 20 jours sur 30
-  assert.equal(montantSiegesProrata("mensuel", 2, "2027-01-05", auj), 3000); // 30 jours
-  assert.equal(montantSiegesProrata("mensuel", 1, "2026-12-06", auj), 100); // dernier jour : 1 jour minimum
-  assert.equal(montantSiegesProrata("annuel", 1, "2027-06-06", auj), 7500); // 182 jours : 7 479 → 7 500
+test("abonnement par formule (même barème que le SQL)", async () => {
+  const { FORMULES, employesMax, formulePour } = await import("../src/regles-abonnement.ts");
+  assert.equal(FORMULES.solo.prix.mensuel, 2900);
+  assert.equal(FORMULES.equipe.prix.annuel, 49000);
+  assert.equal(FORMULES.pro.prix.mensuel, 9900);
+  assert.equal(employesMax("solo"), 0);
+  assert.equal(employesMax("equipe"), 2);
+  assert.equal(employesMax(null), 0);
+  assert.equal(formulePour(0), "solo");
+  assert.equal(formulePour(2), "equipe");
+  assert.equal(formulePour(3), "pro");
 });

@@ -8,7 +8,7 @@ import { useEquipe } from '@/lib/espace';
 import { supabase } from '@/lib/supabase';
 
 /**
- * Équipe à plusieurs, à l'accueil : invitation à rejoindre une autre boutique, ou employé au-delà des sièges payés
+ * Équipe à plusieurs, à l'accueil : invitation à rejoindre une autre boutique, ou employé au-delà de la formule
  * par le propriétaire (lecture seule).
  */
 export function BandeauEquipe() {
@@ -23,7 +23,7 @@ export function BandeauEquipe() {
   return (
     <>
       {s && !s.illimite && s.employes > s.payes && (
-        <Alerte>Siège non payé : vous ne pouvez plus rien modifier. Demandez au propriétaire d&apos;ajouter un siège à son abonnement.</Alerte>
+        <Alerte>Formule complète : vous ne pouvez plus rien modifier. Demandez au propriétaire de passer à la formule supérieure.</Alerte>
       )}
       {i && (
         <Carte titre={`Invitation : ${i.equipe_nom}`}>

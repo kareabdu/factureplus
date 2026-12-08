@@ -100,9 +100,11 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   Le prix d'achat reste lisible (apps installées) et n'est masqué que dans l'interface. Invitations par e-mail
   (`invitations_equipe`, RPC `inviter_membre` / `mes_invitations` / `accepter_invitation`, fonction Edge
   `invitation-equipe`). Équipe active mémorisée sur l'appareil (`changerEquipe`). Journal `journal_activite`
-  (déclencheurs `journal`, lecture `journal_equipe`). **Sièges** : `profils.sieges_employes`, essai = illimité,
-  employé au-delà des sièges = lecture seule (`prive.sieges_ok` dans `exiger_abonnement`) ; prix `tarifs_sieges()` =
-  `PRIX_SIEGE` ; paiement `type` abonnement (base + sièges) ou sièges (prorata), montant `montant_paiement_abonnement`.
+  (déclencheurs `journal`, lecture `journal_equipe`). **Formules** (barème, propriétaire compris) : Solo 1 utilisateur
+  (2 900 / 29 000), Équipe jusqu'à 3 (4 900 / 49 000), Pro jusqu'à 10 (9 900 / 99 000) ; `profils.abonnement_formule`,
+  `tarifs_formules()` = `FORMULES` (`regles-abonnement.ts`), montant `montant_paiement_abonnement(formule, plan)` ;
+  changement appliqué dès le paiement (jours restants ajoutés) ; essai = utilisateurs illimités ; employé au-delà de la
+  formule = lecture seule (`prive.sieges_ok` dans `exiger_abonnement`).
   Toute nouvelle table métier sensible doit recevoir `b_exiger_gestionnaire` et, si besoin, une RLS `prive.est_admin`.
 - **Abonnement** : `prive.etat_abonnement` (admin / actif / essai / expire, recopié dans `packages/core/src/regles-abonnement.ts`).
   Équipe dont le propriétaire est expiré = lecture seule : déclencheur `a_exiger_abonnement` sur chaque table métier

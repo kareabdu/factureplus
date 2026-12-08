@@ -1,9 +1,9 @@
 "use client";
 
-import { ECONOMIE_ANNUELLE, PLANS_ABONNEMENT, formaterMontant } from "@factureplus/core";
+import { FORMULES, ORDRE_FORMULES, PLANS_ABONNEMENT, formaterMontant, type PlanAbonnement } from "@factureplus/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { BadgeAppStore } from "@/components/badge-app-store";
 import { Icone, type NomIcone } from "@/components/icones";
@@ -111,6 +111,7 @@ function Apercu() {
 export function Accueil() {
   const { session, chargement } = useSession();
   const router = useRouter();
+  const [periode, setPeriode] = useState<PlanAbonnement>("mensuel");
 
   useEffect(() => {
     if (!chargement && session) router.replace("/tableau-de-bord");
@@ -118,7 +119,6 @@ export function Accueil() {
 
   if (session) return <Chargement />;
 
-  const { mensuel, annuel } = PLANS_ABONNEMENT;
 
   return (
     <div className="flex flex-1 flex-col overflow-x-clip">
@@ -216,26 +216,36 @@ export function Accueil() {
         {/* Tarifs */}
         <section id="tarifs" className="scroll-mt-20 border-t border-border bg-surface py-20">
           <div className="mx-auto w-full max-w-6xl px-4">
-            <EnTeteSection surTitre="Tarifs" titre="Un prix simple, tout compris">
-              Toutes les fonctionnalités dans chaque formule. Paiement par Wave ou Orange Money (Max It).
+            <EnTeteSection surTitre="Tarifs" titre="Un prix selon votre équipe, tout compris">
+              Toutes les fonctionnalités dans chaque formule : seul change le nombre d&apos;utilisateurs. Paiement par Wave ou Orange Money (Max It).
             </EnTeteSection>
-            <div className="mx-auto mt-12 grid max-w-3xl gap-5 sm:grid-cols-2">
-              <div className="rounded-3xl border border-border bg-background p-7">
-                <p className="font-semibold">{mensuel.libelle}</p>
-                <p className="mt-3"><span className="montant text-4xl font-semibold tracking-tight">{formaterMontant(mensuel.montant)}</span> <span className="text-muted">{mensuel.periode}</span></p>
-                <p className="mt-2 text-sm text-muted">Sans engagement.</p>
-                <LienBouton href="/inscription" variante="secondaire" className="mt-6 w-full">Essayer 7 jours</LienBouton>
-              </div>
-              <div className="relative rounded-3xl border-2 border-primary bg-background p-7">
-                <span className="absolute -top-3 right-6 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-on-primary">
-                  {formaterMontant(ECONOMIE_ANNUELLE)} d&apos;économie
-                </span>
-                <p className="font-semibold">{annuel.libelle}</p>
-                <p className="mt-3"><span className="montant text-4xl font-semibold tracking-tight">{formaterMontant(annuel.montant)}</span> <span className="text-muted">{annuel.periode}</span></p>
-                <p className="mt-2 text-sm text-muted">Deux mois offerts.</p>
-                <LienBouton href="/inscription" className="mt-6 w-full">Essayer 7 jours</LienBouton>
+            <div className="mt-8 flex justify-center">
+              <div role="radiogroup" aria-label="Période" className="inline-flex gap-1 rounded-xl border border-border bg-background p-1">
+                {(["mensuel", "annuel"] as const).map((p) => (
+                  <button key={p} type="button" role="radio" aria-checked={periode === p} onClick={() => setPeriode(p)}
+                    className={`h-9 rounded-lg px-4 text-sm font-medium ${periode === p ? "bg-primary text-on-primary" : "text-muted hover:text-foreground"}`}>
+                    {p === "mensuel" ? "Mensuel" : "Annuel · 2 mois offerts"}
+                  </button>
+                ))}
               </div>
             </div>
+            <div className="mx-auto mt-8 grid max-w-5xl gap-5 md:grid-cols-3">
+              {ORDRE_FORMULES.map((code) => {
+                const f = FORMULES[code];
+                const vedette = code === "equipe";
+                return (
+                  <div key={code} className={`relative rounded-3xl bg-background p-7 ${vedette ? "border-2 border-primary" : "border border-border"}`}>
+                    {vedette && <span className="absolute -top-3 right-6 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-on-primary">Le plus choisi</span>}
+                    <p className="font-semibold">{f.libelle}</p>
+                    <p className="text-sm text-muted">{f.description}</p>
+                    <p className="mt-3"><span className="montant text-4xl font-semibold tracking-tight">{formaterMontant(f.prix[periode])}</span>{" "}
+                      <span className="text-muted">{PLANS_ABONNEMENT[periode].periode}</span></p>
+                    <LienBouton href="/inscription" variante={vedette ? "primaire" : "secondaire"} className="mt-6 w-full">Essayer 7 jours</LienBouton>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-6 text-center text-sm text-muted">Essai gratuit de 7 jours avec autant d&apos;utilisateurs que vous voulez, sans carte bancaire.</p>
           </div>
         </section>
 

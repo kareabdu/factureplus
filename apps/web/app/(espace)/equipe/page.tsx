@@ -2,7 +2,7 @@
 
 import {
   annulerInvitation, changerRoleMembre, chargerSieges, DESCRIPTIONS_ROLE, formaterMontant, inviterMembre, LIBELLES_ROLE,
-  listerInvitations, listerMembres, PRIX_SIEGE, retirerMembre, type RoleEquipe,
+  FORMULES, listerInvitations, listerMembres, retirerMembre, type RoleEquipe,
 } from "@factureplus/core";
 import { useState, type FormEvent } from "react";
 
@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabase";
 
 type RoleInvite = Exclude<RoleEquipe, "proprietaire">;
 
-/** Équipe (propriétaire) : membres, rôles, invitations par e-mail, sièges de l'abonnement. */
+/** Équipe (propriétaire) : membres, rôles, invitations par e-mail, formule (nombre d'utilisateurs). */
 export default function PageEquipe() {
   const { equipeId } = useEquipe();
   const { userId } = useSession();
@@ -52,21 +52,23 @@ export default function PageEquipe() {
       {message && <Alerte type="succes">{message}</Alerte>}
 
       {s && (
-        <Carte titre="Sièges" className="mb-6">
+        <Carte titre="Formule" className="mb-6">
           {s.illimite ? (
             <p className="text-sm text-muted">
-              Essai gratuit : invitez autant d&apos;employés que vous voulez. Ensuite, chaque employé coûte{" "}
-              {formaterMontant(PRIX_SIEGE.mensuel)} par mois ({formaterMontant(PRIX_SIEGE.annuel)} par an), en plus de votre abonnement.
+              Essai gratuit : invitez autant d&apos;employés que vous voulez. Ensuite, choisissez la formule selon le nombre
+              d&apos;utilisateurs : Solo (vous seul, {formaterMontant(FORMULES.solo.prix.mensuel)} par mois), Équipe (jusqu&apos;à 3,{" "}
+              {formaterMontant(FORMULES.equipe.prix.mensuel)}) ou Pro (jusqu&apos;à 10, {formaterMontant(FORMULES.pro.prix.mensuel)}).
             </p>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="text-sm">
-                <strong>{s.employes}</strong> employé{s.employes > 1 ? "s" : ""}
-                {s.invitations ? ` + ${s.invitations} invitation${s.invitations > 1 ? "s" : ""} en attente` : ""}
-                {" "}pour <strong>{s.payes}</strong> siège{s.payes > 1 ? "s" : ""} payé{s.payes > 1 ? "s" : ""}.
-                {s.employes > s.payes && <span className="block text-danger">Vos employés sont en lecture seule tant qu&apos;il manque des sièges.</span>}
+                Formule <strong>{FORMULES[s.formule].libelle}</strong> : {FORMULES[s.formule].utilisateurs} utilisateur(s), vous compris.
+                {" "}{s.employes} employé(s){s.invitations ? ` + ${s.invitations} invitation(s)` : ""} sur {s.payes} place(s).
+                {s.employes > s.payes && <span className="block text-danger">Vos employés sont en lecture seule : passez à la formule supérieure.</span>}
               </p>
-              <LienBouton href="/abonnement?sieges=1" variante={complet ? "primaire" : "secondaire"} icone="plus">Ajouter des sièges</LienBouton>
+              {s.formule !== "pro" && (
+                <LienBouton href="/abonnement" variante={complet ? "primaire" : "secondaire"}>Changer de formule</LienBouton>
+              )}
             </div>
           )}
         </Carte>

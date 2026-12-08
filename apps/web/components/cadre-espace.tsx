@@ -106,7 +106,7 @@ function BandeauInvitations() {
   );
 }
 
-/** Employé au-delà des sièges payés par le propriétaire : lecture seule. */
+/** Employé au-delà de la formule du propriétaire : lecture seule. */
 function BandeauSiege() {
   const { equipeId, role } = useEquipe();
   const sieges = useDonnees(async () => (role && role !== "proprietaire" ? chargerSieges(supabase, equipeId) : null), [equipeId, role]);
@@ -115,7 +115,7 @@ function BandeauSiege() {
   return (
     <div className="mb-6 flex items-center gap-3 rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm">
       <Icone nom="alerte" taille={18} />
-      <span className="flex-1">Siège non payé : vous ne pouvez plus rien modifier. Demandez au propriétaire d&apos;ajouter un siège à son abonnement.</span>
+      <span className="flex-1">Formule complète : vous ne pouvez plus rien modifier. Demandez au propriétaire de passer à la formule supérieure.</span>
     </div>
   );
 }

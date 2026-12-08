@@ -1,5 +1,5 @@
 import {
-  ECONOMIE_ANNUELLE, formaterMontant, lancerPaiementAbonnement, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
+  FORMULES, formaterMontant, lancerPaiementAbonnement, ORDRE_FORMULES, type FormuleAbonnement, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
   LIBELLES_STATUTS_PAIEMENT, listerMesPaiements, MOYENS_PAIEMENT_ABONNEMENT, paiementEnCours, PLANS_ABONNEMENT,
   verifierPaiementAbonnement, type MoyenPaiementAbonnement, type PlanAbonnement,
 } from '@factureplus/core';
@@ -12,7 +12,7 @@ import { AppState, Platform, Pressable, View } from 'react-native';
 
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
-import { Alerte, Badge, Bouton, Carte, ChargementPlein, Ecran, Info, LigneListe, Section } from '@/components/ui';
+import { Alerte, Badge, Bouton, Carte, ChargementPlein, Ecran, Info, LigneListe, Pastilles, Section } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { vibrerSucces } from '@/lib/confirmer';
@@ -37,6 +37,7 @@ export default function Abonnement() {
   const { paiement: retour } = useLocalSearchParams<{ paiement?: string }>();
   const { userId } = useSession();
   const { profil, abonnement, rafraichir } = useEquipe();
+  const [formule, setFormule] = useState<FormuleAbonnement | null>(null);
   const theme = useTheme();
   const [plan, setPlan] = useState<PlanAbonnement>('annuel');
   const [moyen, setMoyen] = useState<MoyenPaiementAbonnement>('wave');
@@ -92,13 +93,15 @@ export default function Abonnement() {
   }, [enCours, verifier]);
 
   if (!profil || !abonnement || !paiements) return <ChargementPlein />;
+  // Formule choisie, sinon celle en cours
+  const formuleChoisie: FormuleAbonnement = formule ?? profil.abonnement_formule ?? 'solo';
 
   async function payer() {
     setMessage(null);
     setChargement(true);
     try {
       // Navigateur : retour sur le site après le paiement (l'app native revient par factureplus://)
-      const r = await lancerPaiementAbonnement(supabase, { plan, moyen, retour: Platform.OS === 'web' ? window.location.origin : undefined });
+      const r = await lancerPaiementAbonnement(supabase, { plan, formule: formuleChoisie, moyen, retour: Platform.OS === 'web' ? window.location.origin : undefined });
       await recharger();
       // Max It : application ouverte en priorité ; repli sur la page de paiement si elle n'est pas installée
       let ouvert = false;
@@ -142,7 +145,7 @@ export default function Abonnement() {
         {abonnement.etat === 'admin' && <ThemedText type="small" themeColor="textSecondary">Administrateur : accès permanent, sans abonnement.</ThemedText>}
         {abonnement.etat === 'actif' && (
           <>
-            <Info libelle="Formule" valeur={abonnement.plan ? PLANS_ABONNEMENT[abonnement.plan].libelle : '—'} />
+            <Info libelle="Formule" valeur={`${FORMULES[profil.abonnement_formule ?? 'solo'].libelle} · ${abonnement.plan ? PLANS_ABONNEMENT[abonnement.plan].libelle : '—'}`} />
             <Info libelle="Jusqu'au" valeur={finTexte ?? '—'} fort />
           </>
         )}
@@ -174,28 +177,28 @@ export default function Abonnement() {
 
       {PAIEMENT_DANS_APP && abonnement.etat !== 'admin' && (
         <Section titre={abonnement.etat === 'actif' ? 'Prolonger mon abonnement' : 'Choisir une formule'}>
-          <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-            {(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((code) => {
-              const p = PLANS_ABONNEMENT[code];
-              const choisi = plan === code;
-              return (
-                <Pressable key={code} onPress={() => setPlan(code)} accessibilityRole="radio" accessibilityState={{ selected: choisi }}
-                  style={{
-                    flex: 1, gap: 4, padding: Spacing.three, borderRadius: Rayons.moyen, borderWidth: choisi ? 2 : 1,
-                    borderColor: choisi ? theme.primary : theme.border, backgroundColor: theme.backgroundElement,
-                  }}>
-                  <ThemedText type="smallBold">{p.libelle}</ThemedText>
-                  <ThemedText style={{ fontSize: 20, lineHeight: 26, fontWeight: 700 }} numberOfLines={1} adjustsFontSizeToFit>
-                    {formaterMontant(p.montant)}
-                  </ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">{p.periode}</ThemedText>
-                  {code === 'annuel' && <Badge libelle={`${formaterMontant(ECONOMIE_ANNUELLE)} d'économie`} ton="succes" />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <Pastilles options={(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((code) => ({
+            code, libelle: code === 'annuel' ? 'Annuel (2 mois offerts)' : PLANS_ABONNEMENT[code].libelle }))}
+            valeur={plan} onChange={setPlan} />
+          {ORDRE_FORMULES.map((code) => {
+            const f = FORMULES[code];
+            const choisi = formuleChoisie === code;
+            return (
+              <Pressable key={code} onPress={() => setFormule(code)} accessibilityRole="radio" accessibilityState={{ selected: choisi }}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Rayons.moyen,
+                  borderWidth: choisi ? 2 : 1, borderColor: choisi ? theme.primary : theme.border, backgroundColor: theme.backgroundElement,
+                }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <ThemedText type="smallBold">{f.libelle}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">{f.description}</ThemedText>
+                </View>
+                <ThemedText style={{ fontSize: 18, fontWeight: 700 }}>{formaterMontant(f.prix[plan])}</ThemedText>
+              </Pressable>
+            );
+          })}
           <ThemedText type="small" themeColor="textSecondary">
-            Tout inclus : factures, proformas et bons de livraison illimités, stock, achats, dépenses, export PDF.
+            Tout inclus dans chaque formule ; seul change le nombre d'utilisateurs (vous compris). Un changement de formule s'applique dès le paiement.
           </ThemedText>
           <ThemedText type="smallBold">Payer avec</ThemedText>
           <View style={{ flexDirection: 'row', gap: Spacing.two }} accessibilityRole="radiogroup">
@@ -215,14 +218,14 @@ export default function Abonnement() {
               );
             })}
           </View>
-          <Bouton titre={`Payer ${formaterMontant(PLANS_ABONNEMENT[plan].montant)}`} icone="paiement" onPress={payer} chargement={chargement} />
+          <Bouton titre={`Payer ${formaterMontant(FORMULES[formuleChoisie].prix[plan])}`} icone="paiement" onPress={payer} chargement={chargement} />
         </Section>
       )}
 
       {PAIEMENT_DANS_APP && paiements.length > 0 && (
         <Section titre="Historique des paiements">
           {paiements.map((p) => (
-            <LigneListe key={p.id} titre={`${PLANS_ABONNEMENT[p.plan].libelle} · ${LIBELLES_MOYENS_ABONNEMENT[p.moyen]}`}
+            <LigneListe key={p.id} titre={`${FORMULES[p.formule ?? 'solo'].libelle} ${PLANS_ABONNEMENT[p.plan].libelle.toLowerCase()} · ${LIBELLES_MOYENS_ABONNEMENT[p.moyen]}`}
               sousTitre={new Date(p.paye_le ?? p.created_at).toLocaleDateString('fr-FR')} droite={formaterMontant(p.montant)}
               badge={<Badge libelle={LIBELLES_STATUTS_PAIEMENT[p.statut]}
                 ton={p.statut === 'paye' ? 'succes' : p.statut === 'en_attente' ? 'attention' : 'neutre'} />} />

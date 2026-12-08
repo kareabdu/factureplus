@@ -18,8 +18,8 @@ export interface Profil {
   abonnement_fin: string | null;
   /** Rappels par e-mail de fin d'essai / d'abonnement */
   rappels_email?: boolean;
-  /** Sièges d'employés payés (abonnement par siège) */
-  sieges_employes?: number;
+  /** Formule (nombre d'utilisateurs) : solo, equipe, pro */
+  abonnement_formule?: "solo" | "equipe" | "pro";
 }
 
 export interface MonEquipe {

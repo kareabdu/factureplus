@@ -30,7 +30,7 @@ export const VITRINE_FACTURATION: ContenuVitrine = {
   faq: [
     { q: "Quelle est la différence entre une proforma et une facture ?", r: "La proforma (ou devis) est une offre de prix envoyée avant la vente ; elle ne touche pas au stock. Quand le client accepte, FacturePlus la transforme en facture, qui est numérotée, déduit le stock et peut recevoir des paiements." },
     { q: "Puis-je mettre mon logo et ma signature sur mes factures ?", r: "Oui : logo, couleur, cachet, signature dessinée au doigt, NINEA, RCCM, coordonnées et conditions de paiement apparaissent sur chaque document. Quatre modèles de mise en page sont proposés." },
-    { q: "Combien de factures puis-je faire ?", r: "Autant que vous voulez : factures, proformas et bons de livraison sont illimités dans l'abonnement (2 900 FCFA par mois ou 29 000 FCFA par an)." },
+    { q: "Combien de factures puis-je faire ?", r: "Autant que vous voulez : factures, proformas et bons de livraison sont illimités dans toutes les formules (à partir de 2 900 FCFA par mois)." },
     { q: "Le logiciel de facturation fonctionne-t-il sur téléphone ?", r: "Oui, sur iPhone et iPad (App Store), sur Android dans le navigateur et sur ordinateur. Vos factures sont les mêmes partout." },
   ],
 };
@@ -77,7 +77,7 @@ export const VITRINE_CAISSE: ContenuVitrine = {
   etapes: ["Créez votre compte et ajoutez vos produits", "Ouvrez « Vendre » sur le téléphone ou l'ordinateur", "Encaissez et donnez le ticket"],
   faq: [
     { q: "Faut-il un matériel spécial ?", r: "Non : un téléphone ou un ordinateur suffit. Une douchette de codes-barres et une imprimante de tickets (58 ou 80 mm) sont facultatives." },
-    { q: "Mes vendeurs peuvent-ils utiliser la caisse ?", r: "Oui : invitez-les par e-mail. Chaque vendeur a son compte (1 500 FCFA par mois par employé) et ne voit pas vos coûts ni votre trésorerie. Le propriétaire voit qui a vendu quoi." },
+    { q: "Mes vendeurs peuvent-ils utiliser la caisse ?", r: "Oui : invitez-les par e-mail. Chaque vendeur a son compte (formule Équipe jusqu'à 3 utilisateurs, Pro jusqu'à 10) et ne voit pas vos coûts ni votre trésorerie. Le propriétaire voit qui a vendu quoi." },
     { q: "La vente au comptoir crée-t-elle une facture ?", r: "Oui : chaque vente est une facture numérotée et payée, que vous retrouvez dans vos ventes et que vous pouvez envoyer au client." },
     { q: "Comment suivre l'argent de la caisse, de Wave et d'Orange Money ?", r: "La trésorerie affiche le solde de chaque compte, les encaissements, dépenses, apports et retraits, et la clôture de caisse quotidienne." },
   ],

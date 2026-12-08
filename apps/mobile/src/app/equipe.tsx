@@ -1,6 +1,6 @@
 import {
   annulerInvitation, changerRoleMembre, chargerSieges, DESCRIPTIONS_ROLE, formaterMontant, inviterMembre, LIBELLES_ROLE,
-  listerInvitations, listerMembres, PRIX_SIEGE, retirerMembre, type RoleEquipe,
+  FORMULES, listerInvitations, listerMembres, retirerMembre, type RoleEquipe,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { useCallback, useState } from 'react';
@@ -20,7 +20,7 @@ const ROLES: { code: RoleInvite; libelle: string }[] = [
   { code: 'admin', libelle: LIBELLES_ROLE.admin },
 ];
 
-/** Équipe (propriétaire) : membres, rôles, invitations par e-mail, sièges. Paiement des sièges : sur le site. */
+/** Équipe (propriétaire) : membres, rôles, invitations par e-mail, formule. Changement de formule : sur le site. */
 export default function Equipe() {
   const { equipeId } = useEquipe();
   const { userId } = useSession();
@@ -63,20 +63,20 @@ export default function Equipe() {
       {message && <Alerte type="succes">{message}</Alerte>}
 
       {s && (
-        <Carte titre="Sièges">
+        <Carte titre={s.illimite ? 'Essai gratuit' : `Formule ${FORMULES[s.formule].libelle}`}>
           <ThemedText type="small" themeColor="textSecondary">
             {s.illimite
-              ? `Essai gratuit : invitez autant d'employés que vous voulez. Ensuite, ${formaterMontant(PRIX_SIEGE.mensuel)} par mois et par employé.`
-              : `${s.employes} employé(s)${s.invitations ? ` + ${s.invitations} invitation(s)` : ''} pour ${s.payes} siège(s) payé(s).`}
+              ? `Invitez autant d'employés que vous voulez. Ensuite : Solo (vous seul), Équipe (jusqu'à 3 utilisateurs) ou Pro (jusqu'à 10).`
+              : `${FORMULES[s.formule].utilisateurs} utilisateur(s), vous compris : ${s.employes} employé(s)${s.invitations ? ` + ${s.invitations} invitation(s)` : ''} sur ${s.payes} place(s).`}
           </ThemedText>
           {!s.illimite && s.employes > s.payes && (
-            <ThemedText type="small" style={{ color: theme.danger }}>Vos employés sont en lecture seule tant qu&apos;il manque des sièges.</ThemedText>
+            <ThemedText type="small" style={{ color: theme.danger }}>Vos employés sont en lecture seule : passez à la formule supérieure.</ThemedText>
           )}
-          {!s.illimite && Platform.OS === 'web' && (
-            <Bouton titre="Ajouter des sièges" variante="secondaire" icone="ajouter" onPress={() => { window.location.href = '/abonnement?sieges=1'; }} />
+          {!s.illimite && s.formule !== 'pro' && Platform.OS === 'web' && (
+            <Bouton titre="Changer de formule" variante="secondaire" onPress={() => { window.location.href = '/abonnement'; }} />
           )}
-          {!s.illimite && Platform.OS !== 'web' && (
-            <ThemedText type="small" themeColor="textSecondary">Les sièges s&apos;ajoutent depuis votre espace sur le site FacturePlus.</ThemedText>
+          {!s.illimite && s.formule !== 'pro' && Platform.OS !== 'web' && (
+            <ThemedText type="small" themeColor="textSecondary">La formule se change depuis votre espace sur le site FacturePlus.</ThemedText>
           )}
         </Carte>
       )}
@@ -88,7 +88,7 @@ export default function Equipe() {
         <ThemedText type="small" themeColor="textSecondary">{DESCRIPTIONS_ROLE[role]}</ThemedText>
         <Bouton titre="Envoyer l'invitation" icone="ajouter" chargement={occupe} desactive={!email.trim() || complet}
           onPress={() => void action(async () => { await inviterMembre(supabase, equipeId, email, role); setEmail(''); }, `Invitation envoyée à ${email.trim()}.`)} />
-        {complet && <ThemedText type="small" themeColor="textSecondary">Tous vos sièges sont utilisés.</ThemedText>}
+        {complet && <ThemedText type="small" themeColor="textSecondary">Votre formule est complète.</ThemedText>}
       </Section>
 
       <Section titre="Membres">

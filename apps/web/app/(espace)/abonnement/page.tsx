@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  chargerSieges, ECONOMIE_ANNUELLE, formaterMontant, lancerPaiementAbonnement, montantAbonnement, montantSiegesProrata, PRIX_SIEGE, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
+  chargerSieges, FORMULES, formaterMontant, formulePour, lancerPaiementAbonnement, ORDRE_FORMULES, type FormuleAbonnement, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
   LIBELLES_STATUTS_PAIEMENT, listerMesPaiements, MOYENS_PAIEMENT_ABONNEMENT, paiementEnCours, PLANS_ABONNEMENT,
   TONS_ETATS_ACCES, verifierPaiementAbonnement, type MoyenPaiementAbonnement, type PlanAbonnement,
 } from "@factureplus/core";
@@ -26,11 +26,9 @@ function Abonnement() {
   const retour = params.get("paiement");
   const { userId } = useSession();
   const { profil, abonnement, rafraichir, equipeId, role } = useEquipe();
-  // Abonnement par siège : employés de la boutique du propriétaire
-  const infoSieges = useDonnees(async () => (role === "proprietaire" ? chargerSieges(supabase, equipeId) : null), [equipeId, role]);
-  const [sieges, setSieges] = useState<number | null>(null);
-  const [ajout, setAjout] = useState(1);
-  const ajoutSieges = params.get("sieges") === "1";
+  // Formule selon le nombre d'utilisateurs : employés de la boutique du propriétaire
+  const infoEquipe = useDonnees(async () => (role === "proprietaire" ? chargerSieges(supabase, equipeId) : null), [equipeId, role]);
+  const [formuleChoisie, setFormule] = useState<FormuleAbonnement | null>(null);
   const [plan, setPlan] = useState<PlanAbonnement>("annuel");
   const [moyen, setMoyen] = useState<MoyenPaiementAbonnement>("wave");
   const [qr, setQr] = useState<string | null>(null);
@@ -84,18 +82,18 @@ function Abonnement() {
 
   if (!profil || !abonnement || !paiements) return <Chargement />;
 
-  // Sièges du renouvellement : ceux déjà payés, au moins les employés actuels
-  const siegesRenouvellement = sieges ?? Math.max(profil.sieges_employes ?? 0, infoSieges.donnees?.employes ?? 0);
-  const peutAjouter = abonnement.etat === "actif" && !!abonnement.plan && !!profil.abonnement_fin;
-  const montantAjout = peutAjouter ? montantSiegesProrata(abonnement.plan!, ajout, profil.abonnement_fin!) : 0;
+  // Formule proposée : celle en cours, ou la plus petite qui accepte les employés actuels
+  const employes = infoEquipe.donnees?.employes ?? 0;
+  const actuelle = abonnement.etat === "actif" ? profil.abonnement_formule ?? "solo" : null;
+  const formule: FormuleAbonnement = formuleChoisie
+    ?? (actuelle && ORDRE_FORMULES.indexOf(actuelle) >= ORDRE_FORMULES.indexOf(formulePour(employes)) ? actuelle : formulePour(employes));
 
-  async function payer(type: "abonnement" | "sieges" = "abonnement") {
+  async function payer() {
     setMessage(null);
     setChargement(true);
     try {
       const r = await lancerPaiementAbonnement(supabase, {
-        plan: type === "sieges" ? abonnement!.plan! : plan, moyen, retour: window.location.origin,
-        type, sieges: type === "sieges" ? ajout : siegesRenouvellement,
+        plan, formule, moyen, retour: window.location.origin,
       });
       await recharger();
       const liens = liensOuverturePaiement(moyen, r);
@@ -139,7 +137,7 @@ function Abonnement() {
             {abonnement.etat === "admin" && <p className="text-sm text-muted">Administrateur : accès permanent, sans abonnement.</p>}
             {abonnement.etat === "actif" && (
               <>
-                <Info libelle="Formule" valeur={abonnement.plan ? PLANS_ABONNEMENT[abonnement.plan].libelle : "—"} />
+                <Info libelle="Formule" valeur={`${FORMULES[profil.abonnement_formule ?? "solo"].libelle} · ${abonnement.plan ? PLANS_ABONNEMENT[abonnement.plan].libelle : "—"}`} />
                 <Info libelle="Jusqu'au" valeur={finTexte} fort />
               </>
             )}
@@ -175,39 +173,40 @@ function Abonnement() {
           )}
         </div>
 
-        {peutAjouter && (ajoutSieges || (infoSieges.donnees && infoSieges.donnees.employes > infoSieges.donnees.payes)) && (
-          <Carte titre="Ajouter des sièges d'employés" className="lg:col-span-2">
-            <p className="mb-3 text-sm text-muted">
-              {infoSieges.donnees ? `${infoSieges.donnees.employes} employé(s) pour ${infoSieges.donnees.payes} siège(s) payé(s). ` : ""}
-              Chaque siège ajouté est payé au prorata jusqu&apos;au {finTexte}, puis compris dans le renouvellement.
-            </p>
-            <div className="flex flex-wrap items-end gap-3">
-              <Compteur valeur={ajout} onChange={setAjout} />
-              <Bouton onClick={() => void payer("sieges")} chargement={chargement}>Payer {formaterMontant(montantAjout)}</Bouton>
-            </div>
-          </Carte>
-        )}
-
         {abonnement.etat !== "admin" && (
-          <Carte titre={abonnement.etat === "actif" ? "Prolonger mon abonnement" : "Choisir une formule"}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((code) => {
-                const p = PLANS_ABONNEMENT[code];
-                const choisi = plan === code;
+          <Carte titre={abonnement.etat === "actif" ? "Prolonger ou changer de formule" : "Choisir une formule"}>
+            <div className="mb-4 flex justify-center">
+              <div role="radiogroup" aria-label="Période" className="inline-flex gap-1 rounded-xl border border-border bg-surface-retrait p-1">
+                {(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((code) => (
+                  <button key={code} type="button" role="radio" aria-checked={plan === code} onClick={() => setPlan(code)}
+                    className={`h-8 rounded-lg px-4 text-sm font-medium ${plan === code ? "bg-surface shadow-sm ring-1 ring-border" : "text-muted"}`}>
+                    {PLANS_ABONNEMENT[code].libelle}{code === "annuel" ? " (2 mois offerts)" : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {ORDRE_FORMULES.map((code) => {
+                const f = FORMULES[code];
+                const choisi = formule === code;
+                const tropPetite = employes > f.utilisateurs - 1;
                 return (
-                  <button key={code} type="button" role="radio" aria-checked={choisi} onClick={() => setPlan(code)}
+                  <button key={code} type="button" role="radio" aria-checked={choisi} onClick={() => setFormule(code)}
                     className={`flex flex-col items-start gap-1 rounded-2xl border p-4 text-left transition-colors ${
                       choisi ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"}`}>
-                    <span className="text-sm font-medium">{p.libelle}</span>
-                    <span className="montant text-2xl font-semibold">{formaterMontant(p.montant)}</span>
-                    <span className="text-xs text-muted">{p.periode}</span>
-                    {code === "annuel" && <Badge ton="succes">{formaterMontant(ECONOMIE_ANNUELLE)} d&apos;économie</Badge>}
+                    <span className="flex w-full items-center justify-between text-sm font-medium">
+                      {f.libelle}{actuelle === code && <Badge ton="info">Actuelle</Badge>}
+                    </span>
+                    <span className="montant text-2xl font-semibold">{formaterMontant(f.prix[plan])}</span>
+                    <span className="text-xs text-muted">{PLANS_ABONNEMENT[plan].periode} · {f.description}</span>
+                    {tropPetite && <span className="text-xs text-danger">Vous avez {employes} employé(s) : ils seraient en lecture seule</span>}
                   </button>
                 );
               })}
             </div>
             <p className="mt-3 text-sm text-muted">
-              Tout inclus : factures, proformas et bons de livraison illimités, stock, achats, dépenses, export PDF.
+              Tout inclus dans chaque formule ; seule change le nombre d&apos;utilisateurs (vous compris).
+              {actuelle ? " Un changement de formule s'applique dès le paiement ; les jours déjà payés s'ajoutent à la fin." : ""}
             </p>
             <div className="mt-5 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
@@ -226,8 +225,9 @@ function Abonnement() {
                   })}
                 </div>
               </div>
-              <ChoixSieges valeur={siegesRenouvellement} onChange={setSieges} plan={plan} employes={infoSieges.donnees?.employes ?? 0} />
-              <div><Bouton onClick={() => void payer()} chargement={chargement}>Payer {formaterMontant(montantAbonnement(plan, siegesRenouvellement))}</Bouton></div>
+              <div><Bouton onClick={() => void payer()} chargement={chargement}>
+                Payer {formaterMontant(FORMULES[formule].prix[plan])} · {FORMULES[formule].libelle} {PLANS_ABONNEMENT[plan].libelle.toLowerCase()}
+              </Bouton></div>
             </div>
           </Carte>
         )}
@@ -239,8 +239,7 @@ function Abonnement() {
             {paiements.map((p) => (
               <tr key={p.id}>
                 <td className="px-4 py-3 text-muted">{new Date(p.paye_le ?? p.created_at).toLocaleDateString("fr-FR")}</td>
-                <td className="px-4 py-3">{p.type === "sieges" ? `${p.sieges} siège(s) d'employé` : PLANS_ABONNEMENT[p.plan].libelle}
-                  {p.type !== "sieges" && p.sieges ? <span className="text-muted"> + {p.sieges} employé(s)</span> : null}</td>
+                <td className="px-4 py-3">{FORMULES[p.formule ?? "solo"].libelle} · {PLANS_ABONNEMENT[p.plan].libelle}</td>
                 <td className="px-4 py-3 text-muted">{LIBELLES_MOYENS_ABONNEMENT[p.moyen]}</td>
                 <td className="px-4 py-3">
                   <Badge ton={p.statut === "paye" ? "succes" : p.statut === "en_attente" ? "attention" : "neutre"}>{LIBELLES_STATUTS_PAIEMENT[p.statut]}</Badge>
@@ -252,34 +251,5 @@ function Abonnement() {
         </Carte>
       )}
     </>
-  );
-}
-
-/** Nombre de sièges d'employés inclus dans le paiement de l'abonnement. */
-function ChoixSieges({ valeur, onChange, plan, employes }: {
-  valeur: number; onChange: (n: number) => void; plan: PlanAbonnement; employes: number;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">Employés (sièges)</span>
-      <div className="flex flex-wrap items-center gap-3">
-        <Compteur valeur={valeur} onChange={onChange} min={0} />
-        <span className="text-sm text-muted">
-          {formaterMontant(PRIX_SIEGE[plan])} {PLANS_ABONNEMENT[plan].periode} par employé, en plus du propriétaire
-          {employes > valeur ? ` · vous avez ${employes} employé(s)` : ""}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function Compteur({ valeur, onChange, min = 1 }: { valeur: number; onChange: (n: number) => void; min?: number }) {
-  const bouton = "flex size-9 items-center justify-center rounded-xl border border-border text-lg font-semibold hover:border-primary/50 disabled:opacity-40";
-  return (
-    <div className="flex items-center gap-2">
-      <button type="button" aria-label="Un de moins" className={bouton} disabled={valeur <= min} onClick={() => onChange(Math.max(min, valeur - 1))}>−</button>
-      <span className="chiffre w-8 text-center text-lg font-semibold">{valeur}</span>
-      <button type="button" aria-label="Un de plus" className={bouton} disabled={valeur >= 50} onClick={() => onChange(Math.min(50, valeur + 1))}>+</button>
-    </div>
   );
 }

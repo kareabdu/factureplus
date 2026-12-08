@@ -1,4 +1,4 @@
-import { PLANS_ABONNEMENT } from "@factureplus/core";
+import { FORMULES } from "@factureplus/core";
 
 /**
  * Référencement : adresse officielle du site (les autres domaines, comme *.vercel.app, pointent vers elle par la
@@ -24,7 +24,7 @@ export const FAQ_ACCUEIL = [
   { q: "FacturePlus fonctionne-t-il au Sénégal et en Afrique de l'Ouest ?",
     r: "Oui. FacturePlus est conçu pour les commerçants du Sénégal et d'Afrique de l'Ouest : montants en FCFA (ou votre devise), paiements Wave et Orange Money, envoi des factures par WhatsApp, assistance en français et en wolof." },
   { q: "Combien coûte FacturePlus ?",
-    r: "7 jours d'essai gratuit, puis 2 900 FCFA par mois ou 29 000 FCFA par an, toutes les fonctionnalités comprises. Chaque employé supplémentaire coûte 1 500 FCFA par mois. Paiement par Wave ou Orange Money (Max It)." },
+    r: "7 jours d'essai gratuit, puis selon le nombre d'utilisateurs : Solo (vous seul) 2 900 FCFA par mois, Équipe (jusqu'à 3) 4 900 FCFA, Pro (jusqu'à 10) 9 900 FCFA. À l'année, deux mois sont offerts. Toutes les fonctionnalités sont comprises ; paiement par Wave ou Orange Money (Max It)." },
   { q: "Puis-je l'utiliser sur mon téléphone ?",
     r: "Oui : application iPhone et iPad sur l'App Store, version Android dans le navigateur (installable sur l'écran d'accueil) et site complet sur ordinateur. Vos données sont les mêmes partout." },
   { q: "Comment envoyer une facture par WhatsApp ?",
@@ -54,8 +54,10 @@ export function schemaApplication() {
     areaServed: ["SN", "CI", "ML", "BF", "GN", "BJ", "TG", "NE", "CM"],
     offers: [
       { "@type": "Offer", name: "Essai gratuit", price: 0, priceCurrency: "XOF" },
-      { "@type": "Offer", name: "Abonnement mensuel", price: PLANS_ABONNEMENT.mensuel.montant, priceCurrency: "XOF" },
-      { "@type": "Offer", name: "Abonnement annuel", price: PLANS_ABONNEMENT.annuel.montant, priceCurrency: "XOF" },
+      ...Object.values(FORMULES).flatMap((f) => [
+        { "@type": "Offer", name: `${f.libelle} mensuel (${f.description.toLowerCase()})`, price: f.prix.mensuel, priceCurrency: "XOF" },
+        { "@type": "Offer", name: `${f.libelle} annuel (${f.description.toLowerCase()})`, price: f.prix.annuel, priceCurrency: "XOF" },
+      ]),
     ],
     publisher: { "@type": "Organization", name: "AppliKare", url: URL_SITE, logo: `${URL_SITE}/logo.png` },
   };

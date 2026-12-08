@@ -12,8 +12,8 @@ const e = (await en(P, "select public.creer_equipe('Boutique Awa') as id"))[0].i
 const riz = (await en(P, `select public.creer_produit($1, '{"nom":"Riz","prix_vente":15000,"prix_achat":12000}', 20) as id`, [e]))[0].id;
 const sieges = async (u = P) => (await en(u, "select public.sieges_equipe($1) as s", [e]))[0].s;
 const expirerEssai = () => en(null, "update public.profils set essai_fin = now() - interval '1 day' where id=$1", [P.id]);
-const abonner = (n) => en(null, `update public.profils set abonnement_statut='actif', abonnement_plan='mensuel',
-  abonnement_fin=current_date + 20, sieges_employes=$2 where id=$1`, [P.id, n]);
+const abonner = (formule) => en(null, `update public.profils set abonnement_statut='actif', abonnement_plan='mensuel',
+  abonnement_fin=current_date + 20, abonnement_formule=$2 where id=$1`, [P.id, formule]);
 
 console.log("Invitations");
 let invV, invG;
@@ -117,23 +117,29 @@ await vrai("filtre par utilisateur", async () => {
 await echoue("journal inaltérable", () => en(P, "delete from public.journal_activite where equipe_id=$1", [e]));
 await vrai("journal invisible hors de l'équipe", async () => (await en(X, "select 1 from public.journal_activite")).length === 0);
 
-console.log("Sièges");
+console.log("Formules");
 await expirerEssai();
-await abonner(1);
-await vrai("hors essai : 2 employés pour 1 siège payé", async () => {
+await abonner("solo");
+await vrai("hors essai, formule Solo : 2 employés pour 0 place", async () => {
   const s = await sieges();
-  return s.illimite === false && Number(s.employes) === 2 && Number(s.payes) === 1;
+  return s.illimite === false && s.formule === "solo" && Number(s.employes) === 2 && Number(s.payes) === 0;
 });
-await echoue("employé bloqué au-delà des sièges payés", () => en(V, "select public.vente_comptoir($1, $2)", [e, lignes]), "Siège non payé");
-await vrai("propriétaire jamais bloqué par les sièges", async () => {
+await echoue("employé bloqué au-delà de la formule", () => en(V, "select public.vente_comptoir($1, $2)", [e, lignes]), "Formule complète");
+await vrai("propriétaire jamais bloqué par la formule", async () => {
   await en(P, "select public.vente_comptoir($1, $2)", [e, lignes]);
   return true;
 });
-await echoue("invitation refusée : sièges complets", () => en(P, "select public.inviter_membre($1, 'z@exemple.sn')", [e]), "sièges sont utilisés");
-await vrai("retrait d'un employé : l'autre retrouve l'accès", async () => {
+await abonner("equipe");
+await vrai("formule Équipe (3 utilisateurs) : les deux employés retrouvent l'accès", async () => {
+  await en(V, "select public.vente_comptoir($1, $2)", [e, lignes]);
+  return Number((await sieges()).payes) === 2;
+});
+await echoue("invitation refusée : formule complète", () => en(P, "select public.inviter_membre($1, 'z@exemple.sn')", [e]), "formule est complète");
+await vrai("retrait d'un employé : une place se libère", async () => {
   const m = (await en(P, "select membre_id from public.membres_de_equipe($1) where role='admin'", [e]))[0].membre_id;
   await en(P, "select public.retirer_membre($1)", [m]);
-  await en(V, "select public.vente_comptoir($1, $2)", [e, lignes]);
+  const inv = (await en(P, "select public.inviter_membre($1, 'z@exemple.sn') as id", [e]))[0].id;
+  await en(P, "select public.annuler_invitation($1)", [inv]);
   return (await en(G, "select 1 from public.mes_equipes()")).length === 0;
 });
 await echoue("le propriétaire ne peut pas être retiré", async () => {
@@ -146,22 +152,20 @@ await vrai("changement de rôle : vendeur → gérant", async () => {
   return (await en(V, "select * from public.soldes_tresorerie($1)", [e])).length > 0;
 });
 
-console.log("Paiement des sièges");
-await vrai("renouvellement mensuel avec 2 sièges : 2 900 + 2 × 1 500", async () =>
-  Number((await en(P, "select public.montant_paiement_abonnement('abonnement', 'mensuel', 2) as m"))[0].m) === 5900);
-await vrai("annuel avec 1 siège : 29 000 + 15 000", async () =>
-  Number((await en(P, "select public.montant_paiement_abonnement('abonnement', 'annuel', 1) as m"))[0].m) === 44000);
-await vrai("siège ajouté au prorata : 20 jours sur 30 → 1 000", async () =>
-  Number((await en(P, "select public.montant_paiement_abonnement('sieges', null, 1) as m"))[0].m) === 1000);
-await vrai("paiement de siège confirmé : +1 siège, fin inchangée", async () => {
-  const id = (await en(null, `insert into public.paiements_abonnement (utilisateur_id, plan, montant, moyen, type, sieges)
-    values ($1, 'mensuel', 1000, 'wave', 'sieges', 1) returning id`, [P.id]))[0].id;
-  const avant = (await en(null, "select abonnement_fin from public.profils where id=$1", [P.id]))[0].abonnement_fin;
-  await en(null, "select public.activer_paiement_abonnement($1, 1000)", [id]);
-  const p = (await en(null, "select sieges_employes, abonnement_fin from public.profils where id=$1", [P.id]))[0];
-  return p.sieges_employes === 2 && String(p.abonnement_fin) === String(avant);
+console.log("Paiement des formules");
+await vrai("barème : Solo 2 900, Équipe 4 900, Pro 9 900 par mois ; Équipe 49 000 par an", async () => {
+  const m = async (f, p) => Number((await en(P, "select public.montant_paiement_abonnement($1, $2) as m", [f, p]))[0].m);
+  return (await m("solo", "mensuel")) === 2900 && (await m("equipe", "mensuel")) === 4900
+    && (await m("pro", "mensuel")) === 9900 && (await m("equipe", "annuel")) === 49000;
 });
-await echoue("sièges non modifiables par l'utilisateur", () => en(P, "update public.profils set sieges_employes=50 where id=$1", [P.id]));
+await vrai("passage à Pro : formule appliquée tout de suite, jours restants ajoutés", async () => {
+  const id = (await en(null, `insert into public.paiements_abonnement (utilisateur_id, plan, montant, moyen, formule)
+    values ($1, 'mensuel', 9900, 'wave', 'pro') returning id`, [P.id]))[0].id;
+  await en(null, "select public.activer_paiement_abonnement($1, 9900)", [id]);
+  const p = (await en(null, "select abonnement_formule, abonnement_fin - current_date as jours from public.profils where id=$1", [P.id]))[0];
+  return p.abonnement_formule === "pro" && Number(p.jours) === 50 && Number((await sieges()).payes) === 9;
+});
+await echoue("formule non modifiable par l'utilisateur", () => en(P, "update public.profils set abonnement_formule='pro' where id=$1", [P.id]));
 
 console.log("Départ et suppression");
 await vrai("un employé peut quitter la boutique", async () => {

@@ -14,24 +14,27 @@ export const PLANS_ABONNEMENT: Record<PlanAbonnement, { libelle: string; montant
   annuel: { libelle: "Annuel", montant: 29000, jours: 365, periode: "/ an" },
 };
 
-/** Prix d'un siège d'employé (FCFA), en plus du propriétaire : identique à public.tarifs_sieges. */
-export const PRIX_SIEGE: Record<PlanAbonnement, number> = { mensuel: 1500, annuel: 15000 };
+/** Formules selon le nombre d'utilisateurs (propriétaire compris) : identiques à public.tarifs_formules. */
+export type FormuleAbonnement = "solo" | "equipe" | "pro";
 
-/** Abonnement (ou renouvellement) avec des sièges d'employés : base + sièges × prix du siège. */
-export function montantAbonnement(plan: PlanAbonnement, sieges = 0): number {
-  return PLANS_ABONNEMENT[plan].montant + Math.max(0, sieges) * PRIX_SIEGE[plan];
+export const FORMULES: Record<FormuleAbonnement, {
+  libelle: string; utilisateurs: number; description: string; prix: Record<PlanAbonnement, number>;
+}> = {
+  solo: { libelle: "Solo", utilisateurs: 1, description: "Vous seul", prix: { mensuel: 2900, annuel: 29000 } },
+  equipe: { libelle: "Équipe", utilisateurs: 3, description: "Jusqu'à 3 utilisateurs", prix: { mensuel: 4900, annuel: 49000 } },
+  pro: { libelle: "Pro", utilisateurs: 10, description: "Jusqu'à 10 utilisateurs", prix: { mensuel: 9900, annuel: 99000 } },
+};
+
+export const ORDRE_FORMULES: FormuleAbonnement[] = ["solo", "equipe", "pro"];
+
+/** Employés permis par la formule (utilisateurs moins le propriétaire). */
+export function employesMax(formule: FormuleAbonnement | null | undefined): number {
+  return FORMULES[formule ?? "solo"].utilisateurs - 1;
 }
 
-/**
- * Sièges ajoutés en cours d'abonnement : au prorata des jours restants jusqu'à `fin` (AAAA-MM-JJ),
- * arrondi à la centaine supérieure. Même règle que public.montant_paiement_abonnement.
- */
-export function montantSiegesProrata(plan: PlanAbonnement, sieges: number, fin: string, maintenant = new Date()): number {
-  const duree = PLANS_ABONNEMENT[plan].jours;
-  const jour = Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate());
-  const [a, m, j] = fin.split("-").map(Number);
-  const jours = Math.min(Math.max(Math.round((Date.UTC(a, m - 1, j) - jour) / 86_400_000), 1), duree);
-  return Math.ceil((sieges * PRIX_SIEGE[plan] * jours) / duree / 100) * 100;
+/** Plus petite formule qui accepte ce nombre d'employés. */
+export function formulePour(employes: number): FormuleAbonnement {
+  return ORDRE_FORMULES.find((f) => employesMax(f) >= employes) ?? "pro";
 }
 
 /** Tarifs (FCFA). */

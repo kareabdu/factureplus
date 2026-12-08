@@ -1,5 +1,5 @@
 import {
-  formaterMontant, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, LIBELLES_STATUTS_PAIEMENT, listerPaiementsPlateforme,
+  formaterMontant, FORMULES, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, LIBELLES_STATUTS_PAIEMENT, listerPaiementsPlateforme,
   listerUtilisateursPlateforme, statistiquesPlateforme, TONS_ETATS_ACCES, type EtatAcces,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
@@ -69,7 +69,7 @@ export default function Administration() {
           {paiements.length === 0 && <Vide icone="paiement" titre="Aucun paiement" />}
           {paiements.map((p) => (
             <LigneListe key={p.id} titre={p.email ?? 'Compte supprimé'}
-              sousTitre={`${dateCourte((p.paye_le ?? p.created_at).slice(0, 10))} · ${p.plan} · ${LIBELLES_MOYENS_ABONNEMENT[p.moyen]}`}
+              sousTitre={`${dateCourte((p.paye_le ?? p.created_at).slice(0, 10))} · ${FORMULES[p.formule]?.libelle ?? '—'} ${p.plan} · ${LIBELLES_MOYENS_ABONNEMENT[p.moyen]}`}
               droite={formaterMontant(p.montant)}
               badge={<Badge libelle={LIBELLES_STATUTS_PAIEMENT[p.statut]} ton={p.statut === 'paye' ? 'succes' : p.statut === 'en_attente' ? 'attention' : 'neutre'} />}
               onPress={() => router.push(`/utilisateur/${p.utilisateur_id}`)} />

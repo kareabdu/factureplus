@@ -1,14 +1,17 @@
 import {
-  definirAbonnement, finProposee, formaterMontant, LIBELLES_ETATS_ACCES, listerUtilisateursPlateforme, PLANS_ABONNEMENT,
-  prolongerEssai, TONS_ETATS_ACCES, type PlanAbonnement,
+  definirAbonnement, finProposee, formaterMontant, FORMULES, LIBELLES_ETATS_ACCES, listerUtilisateursPlateforme, ORDRE_FORMULES,
+  PLANS_ABONNEMENT, prolongerEssai, TONS_ETATS_ACCES, type FormuleAbonnement, type PlanAbonnement,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { ChampDate } from '@/components/champ-date';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Badge, Bouton, Carte, ChargementPlein, Ecran, Info, Interrupteur, Pastilles, Section, Vide } from '@/components/ui';
+import { Rayons, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { confirmer, vibrerSucces } from '@/lib/confirmer';
 import { dateCourte } from '@/lib/dates';
 import { useEquipe } from '@/lib/espace';
@@ -22,7 +25,10 @@ export default function FicheUtilisateur() {
     () => (estAdmin ? listerUtilisateursPlateforme(supabase).then((l) => l.find((u) => u.id === id) ?? null) : Promise.resolve(null)),
     [id, estAdmin],
   );
+  const theme = useTheme();
   const [plan, setPlan] = useState<PlanAbonnement>('mensuel');
+  // null : formule actuelle du compte
+  const [formuleSaisie, setFormule] = useState<FormuleAbonnement | null>(null);
   const [fin, setFin] = useState(() => finProposee('mensuel'));
   const [encaisse, setEncaisse] = useState(true);
   const [message, setMessage] = useState<{ type: 'succes' | 'erreur'; texte: string } | null>(null);
@@ -48,7 +54,9 @@ export default function FicheUtilisateur() {
     }
   }
 
-  const montant = encaisse ? PLANS_ABONNEMENT[plan].montant : 0;
+  const formule = formuleSaisie ?? u.abonnement_formule ?? 'solo';
+  const prix = FORMULES[formule].prix[plan];
+  const montant = encaisse ? prix : 0;
 
   return (
     <>
@@ -64,6 +72,7 @@ export default function FicheUtilisateur() {
           <Info libelle="Inscription" valeur={dateCourte(u.created_at.slice(0, 10))} />
           <Info libelle="Fin d'essai" valeur={dateCourte(u.essai_fin.slice(0, 10))} />
           {u.abonnement_fin && <Info libelle="Fin d'abonnement" valeur={`${dateCourte(u.abonnement_fin)} (${u.abonnement_plan ?? '—'})`} fort />}
+          <Info libelle="Formule" valeur={`${FORMULES[u.abonnement_formule]?.libelle ?? '—'} · ${FORMULES[u.abonnement_formule]?.description ?? ''}`} />
           <Info libelle="Documents" valeur={String(u.documents)} />
           {u.derniere_activite && <Info libelle="Dernière activité" valeur={dateCourte(u.derniere_activite.slice(0, 10))} />}
         </Carte>
@@ -71,14 +80,35 @@ export default function FicheUtilisateur() {
         {u.etat !== 'admin' && (
           <>
             <Section titre="Activer un abonnement">
-              <Pastilles options={(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((code) => ({ code, libelle: PLANS_ABONNEMENT[code].libelle }))}
+              <Pastilles libelle="Période" options={(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((code) => ({ code, libelle: PLANS_ABONNEMENT[code].libelle }))}
                 valeur={plan} onChange={(p) => { setPlan(p); setFin(finProposee(p)); }} />
+              <ThemedText type="smallBold">Formule</ThemedText>
+              <View style={{ gap: Spacing.two }} accessibilityRole="radiogroup">
+                {ORDRE_FORMULES.map((code) => {
+                  const f = FORMULES[code];
+                  const choisi = formule === code;
+                  return (
+                    <Pressable key={code} onPress={() => setFormule(code)} accessibilityRole="radio" accessibilityState={{ selected: choisi }}
+                      style={{
+                        flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Rayons.moyen,
+                        borderWidth: choisi ? 2 : 1, borderColor: choisi ? theme.primary : theme.border, backgroundColor: theme.backgroundElement,
+                      }}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <ThemedText type="smallBold">{f.libelle}{u.abonnement_formule === code && u.abonnement_statut === 'actif' ? ' · actuelle' : ''}</ThemedText>
+                        <ThemedText type="small" themeColor="textSecondary">{f.description}</ThemedText>
+                      </View>
+                      <ThemedText style={{ fontSize: 17, fontWeight: 700 }}>{formaterMontant(f.prix[plan])}</ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <ThemedText type="smallBold">Jusqu&apos;au</ThemedText>
               <ChampDate libelle="Fin de l'abonnement" valeur={fin} onChange={setFin} pleineLargeur />
-              <Interrupteur libelle={`Paiement reçu (${formaterMontant(PLANS_ABONNEMENT[plan].montant)})`} valeur={encaisse} onChange={setEncaisse}
+              <Interrupteur libelle={`Paiement reçu (${formaterMontant(prix)})`} valeur={encaisse} onChange={setEncaisse}
                 aide="Enregistre le montant dans les revenus (espèces, virement…)" />
-              <Bouton titre="Activer" icone="valider" chargement={action === 'activer'}
-                onPress={() => executer('activer', () => definirAbonnement(supabase, u.id, plan, fin, montant), 'Abonnement activé.')} />
+              <Bouton titre={`Activer ${FORMULES[formule].libelle} ${PLANS_ABONNEMENT[plan].libelle.toLowerCase()}`} icone="valider" chargement={action === 'activer'}
+                onPress={() => executer('activer', () => definirAbonnement(supabase, u.id, plan, fin, montant, formule),
+                  `Formule ${FORMULES[formule].libelle} activée.`)} />
             </Section>
 
             <Section titre="Autres actions">

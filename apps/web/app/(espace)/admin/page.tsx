@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  csvUtilisateurs, definirAbonnement, finProposee, formaterMontant, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT,
-  LIBELLES_STATUTS_PAIEMENT, listerPaiementsPlateforme, listerUtilisateursPlateforme, PLANS_ABONNEMENT, prolongerEssai,
-  statistiquesPlateforme, TONS_ETATS_ACCES, type EtatAcces, type PlanAbonnement, type UtilisateurPlateforme,
+  csvUtilisateurs, definirAbonnement, finProposee, formaterMontant, FORMULES, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT,
+  LIBELLES_STATUTS_PAIEMENT, listerPaiementsPlateforme, listerUtilisateursPlateforme, ORDRE_FORMULES, PLANS_ABONNEMENT, prolongerEssai,
+  statistiquesPlateforme, TONS_ETATS_ACCES, type EtatAcces, type FormuleAbonnement, type PlanAbonnement, type UtilisateurPlateforme,
 } from "@factureplus/core";
 import { useDeferredValue, useState } from "react";
 
@@ -99,7 +99,7 @@ export default function Administration() {
               <tr key={p.id}>
                 <td className="px-4 py-3 text-muted">{date(p.paye_le ?? p.created_at)}</td>
                 <td className="px-4 py-3">{p.email ?? "Compte supprimé"}</td>
-                <td className="px-4 py-3">{PLANS_ABONNEMENT[p.plan].libelle}</td>
+                <td className="px-4 py-3">{FORMULES[p.formule]?.libelle ?? "—"} · {PLANS_ABONNEMENT[p.plan].libelle.toLowerCase()}</td>
                 <td className="px-4 py-3 text-muted">{LIBELLES_MOYENS_ABONNEMENT[p.moyen]}</td>
                 <td className="px-4 py-3">
                   <Badge ton={p.statut === "paye" ? "succes" : p.statut === "en_attente" ? "attention" : "neutre"}>{LIBELLES_STATUTS_PAIEMENT[p.statut]}</Badge>
@@ -121,9 +121,12 @@ export default function Administration() {
 function FicheCompte({ u, onFin }: { u: UtilisateurPlateforme; onFin: () => Promise<void> }) {
   const [plan, setPlan] = useState<PlanAbonnement>("mensuel");
   const [fin, setFin] = useState(() => finProposee("mensuel"));
+  const [formule, setFormule] = useState<FormuleAbonnement>(u.abonnement_formule ?? "solo");
   const [encaisse, setEncaisse] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [action, setAction] = useState<string | null>(null);
+
+  const montant = FORMULES[formule].prix[plan];
 
   async function executer(cle: string, f: () => Promise<void>) {
     setAction(cle);
@@ -149,6 +152,7 @@ function FicheCompte({ u, onFin }: { u: UtilisateurPlateforme; onFin: () => Prom
           <Info libelle="Inscription" valeur={date(u.created_at)} />
           <Info libelle="Fin d'essai" valeur={date(u.essai_fin)} />
           {u.abonnement_fin && <Info libelle="Fin d'abonnement" valeur={`${date(u.abonnement_fin)} (${u.abonnement_plan ?? "—"})`} fort />}
+          <Info libelle="Formule" valeur={`${FORMULES[u.abonnement_formule]?.libelle ?? "—"} · ${FORMULES[u.abonnement_formule]?.description ?? ""}`} />
           <Info libelle="Documents" valeur={u.documents} />
           <Info libelle="Dernière activité" valeur={date(u.derniere_activite)} />
         </div>
@@ -158,18 +162,32 @@ function FicheCompte({ u, onFin }: { u: UtilisateurPlateforme; onFin: () => Prom
         <>
           <div className="flex flex-col gap-3 rounded-2xl border border-border p-4">
             <p className="font-medium">Activer un abonnement</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Liste libelle="Formule" value={plan} onChange={(e) => { const p = e.target.value as PlanAbonnement; setPlan(p); setFin(finProposee(p)); }}>
-                {(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((c) => <option key={c} value={c}>{PLANS_ABONNEMENT[c].libelle}</option>)}
-              </Liste>
-              <Champ libelle="Jusqu'au" type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
+            <Segments libelle="Période" valeur={plan} onChange={(p) => { setPlan(p); setFin(finProposee(p)); }}
+              options={(Object.keys(PLANS_ABONNEMENT) as PlanAbonnement[]).map((c) => ({ valeur: c, libelle: PLANS_ABONNEMENT[c].libelle }))} />
+            <div role="radiogroup" aria-label="Formule" className="grid gap-2 sm:grid-cols-3">
+              {ORDRE_FORMULES.map((code) => {
+                const f = FORMULES[code];
+                const choisi = formule === code;
+                return (
+                  <button key={code} type="button" role="radio" aria-checked={choisi} onClick={() => setFormule(code)}
+                    className={`flex min-w-0 flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-colors ${
+                      choisi ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/40"}`}>
+                    <span className="flex w-full flex-wrap items-center justify-between gap-1 text-sm font-medium">
+                      {f.libelle}{u.abonnement_formule === code && u.abonnement_statut === "actif" && <Badge ton="info">Actuelle</Badge>}
+                    </span>
+                    <span className="montant font-semibold">{formaterMontant(f.prix[plan])}</span>
+                    <span className="text-xs text-muted">{PLANS_ABONNEMENT[plan].periode} · {f.description}</span>
+                  </button>
+                );
+              })}
             </div>
-            <Case libelle={`Paiement reçu (${formaterMontant(PLANS_ABONNEMENT[plan].montant)})`} checked={encaisse}
+            <Champ libelle="Jusqu'au" type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
+            <Case libelle={`Paiement reçu (${formaterMontant(montant)})`} checked={encaisse}
               onChange={(e) => setEncaisse(e.target.checked)} aide="Enregistre le montant dans les revenus (espèces, virement…)" />
             <div>
               <Bouton chargement={action === "activer"}
-                onClick={() => executer("activer", () => definirAbonnement(supabase, u.id, plan, fin, encaisse ? PLANS_ABONNEMENT[plan].montant : 0))}>
-                Activer
+                onClick={() => executer("activer", () => definirAbonnement(supabase, u.id, plan, fin, encaisse ? montant : 0, formule))}>
+                Activer {FORMULES[formule].libelle} {PLANS_ABONNEMENT[plan].libelle.toLowerCase()}
               </Bouton>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { PaiementAbonnement } from "./abonnement";
-import type { EtatAcces, PlanAbonnement } from "./regles-abonnement";
+import { FORMULES, type EtatAcces, type FormuleAbonnement, type PlanAbonnement } from "./regles-abonnement";
 import { verifier } from "./erreurs";
 import type { Ton } from "./libelles";
 
@@ -33,11 +33,13 @@ export interface UtilisateurPlateforme {
   entreprise: string | null;
   documents: number;
   derniere_activite: string | null;
+  abonnement_formule: FormuleAbonnement;
 }
 
 export interface PaiementPlateforme extends Pick<PaiementAbonnement, "id" | "plan" | "montant" | "moyen" | "statut" | "reference" | "created_at" | "paye_le"> {
   utilisateur_id: string;
   email: string | null;
+  formule: FormuleAbonnement;
 }
 
 export const LIBELLES_ETATS_ACCES: Record<EtatAcces, string> = {
@@ -69,12 +71,16 @@ export async function listerPaiementsPlateforme(sb: SupabaseClient, limite = 200
   return lignes.map((p) => ({ ...p, montant: Number(p.montant) }));
 }
 
-/** Active (plan + date de fin, montant encaissé facultatif) ou arrête l'accès (plan null). */
+/**
+ * Active (formule + période + date de fin, montant encaissé facultatif) ou arrête l'accès (plan null).
+ * formule null : formule du compte inchangée.
+ */
 export async function definirAbonnement(
   sb: SupabaseClient, utilisateurId: string, plan: PlanAbonnement | null, fin?: string | null, montant = 0,
+  formule: FormuleAbonnement | null = null,
 ) {
   verifier(await sb.rpc("admin_definir_abonnement", {
-    p_utilisateur: utilisateurId, p_plan: plan, p_fin: fin ?? null, p_montant: montant,
+    p_utilisateur: utilisateurId, p_plan: plan, p_fin: fin ?? null, p_montant: montant, p_formule: formule,
   }));
 }
 
@@ -96,9 +102,10 @@ export function csvUtilisateurs(utilisateurs: UtilisateurPlateforme[]): string {
     const s = v == null ? "" : String(v);
     return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const entete = ["E-mail", "Nom", "Téléphone", "Entreprise", "Inscription", "État", "Plan", "Fin d'abonnement", "Fin d'essai", "Documents"];
+  const entete = ["E-mail", "Nom", "Téléphone", "Entreprise", "Inscription", "État", "Formule", "Plan", "Fin d'abonnement", "Fin d'essai", "Documents"];
   const lignes = utilisateurs.map((u) => [
     u.email, u.nom_complet, u.telephone, u.entreprise, u.created_at.slice(0, 10), LIBELLES_ETATS_ACCES[u.etat],
+    FORMULES[u.abonnement_formule]?.libelle ?? "",
     u.abonnement_plan ?? "", u.abonnement_fin ?? "", u.essai_fin.slice(0, 10), u.documents,
   ].map(echapper).join(";"));
   return [entete.join(";"), ...lignes].join("\n");

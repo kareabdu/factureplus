@@ -143,4 +143,5 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   expiré depuis 2 jours, un rappel par type et échéance dans `rappels_abonnement`) → Resend. Secret `RESEND_API_KEY`.
   Désactivables par l'utilisateur (`profils.rappels_email`, Mon compte).
 - **Administration de la plateforme** : table `administrateurs_plateforme` (alimentée à la main en SQL, jamais par migration),
-  RPC `admin_*` contrôlées par `prive.verifier_admin_plateforme()`.
+  RPC `admin_*` contrôlées par `prive.verifier_admin_plateforme()`. Activation manuelle par formule et période
+  (`admin_definir_abonnement(…, p_formule)`, null = formule inchangée ; paiement manuel enregistré avec sa formule).

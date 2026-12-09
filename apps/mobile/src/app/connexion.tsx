@@ -1,7 +1,8 @@
 import { traduireErreur } from '@factureplus/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Image } from 'expo-image';
+import { Pressable, View } from 'react-native';
 
 import { ConnexionSociale } from '@/components/connexion-sociale';
 import { BoutonAideWhatsApp } from '@/components/aide-whatsapp';
@@ -53,11 +54,15 @@ export default function Connexion() {
       </View>
       {/* Navigateur : l'app de l'App Store sur iPhone, l'application installée sur l'écran d'accueil sur Android */}
       {appStore ? (
-        <Lien titre="Télécharger l'app iPhone sur l'App Store" onPress={() => { window.location.href = appStore; }} />
+        <Pressable accessibilityRole="link" accessibilityLabel="Télécharger dans l'App Store" style={{ alignSelf: 'center', marginTop: Spacing.two }}
+          onPress={() => { window.location.href = appStore; }}>
+          {/* Badge officiel d'Apple (Apple Marketing Tools), à ne pas modifier */}
+          <Image source={require('@/assets/images/badge-app-store.svg')} style={{ width: 150, height: 50 }} contentFit="contain" />
+        </Pressable>
       ) : installer ? (
         <Lien titre="Installer l'application sur ce téléphone" onPress={() => { installer().catch(() => { /* refusé ou indisponible */ }); }} />
       ) : null}
-      <BoutonAideWhatsApp />
+      <BoutonAideWhatsApp enLigne />
       <BandeauPixelMeta />
     </Ecran>
   );

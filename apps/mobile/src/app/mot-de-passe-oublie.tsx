@@ -48,7 +48,7 @@ export default function MotDePasseOublie() {
         </>
       )}
       <Lien titre="Retour à la connexion" onPress={() => router.back()} />
-      <BoutonAideWhatsApp />
+      <BoutonAideWhatsApp enLigne />
     </Ecran>
   );
 }

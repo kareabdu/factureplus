@@ -72,7 +72,7 @@ export default function Inscription() {
         <Bouton titre="Confirmer" onPress={confirmer} chargement={chargement} />
         <Lien titre="Renvoyer un code" onPress={renvoyer} />
         <Lien titre="Aller à la connexion" onPress={() => router.replace('/connexion')} />
-        <BoutonAideWhatsApp />
+        <BoutonAideWhatsApp enLigne />
       <BandeauPixelMeta />
     </Ecran>
     );
@@ -90,7 +90,7 @@ export default function Inscription() {
         autoComplete="new-password" textContentType="newPassword" aide="8 caractères minimum" />
       <Bouton titre="Créer mon compte" onPress={creerCompte} chargement={chargement} />
       <Lien titre="J'ai déjà un compte" onPress={() => router.back()} />
-      <BoutonAideWhatsApp />
+      <BoutonAideWhatsApp enLigne />
       <BandeauPixelMeta />
     </Ecran>
   );

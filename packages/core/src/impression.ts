@@ -18,11 +18,16 @@ export const MODELES_DOCUMENT: { code: ModeleDocument; libelle: string; descript
   { code: "bandeau", libelle: "Bandeau", description: "Client en haut à droite, informations sur une ligne" },
   { code: "client", libelle: "Client en avant", description: "Client à gauche, informations en colonne à droite" },
   { code: "moderne", libelle: "Moderne", description: "En-tête sur fond gris, titre en couleur" },
-  { code: "elegant", libelle: "Élégant", description: "En-tête centré, filets fins, sans aplat de couleur" },
-  { code: "colore", libelle: "Coloré", description: "Grand bandeau de couleur, texte en blanc" },
+  { code: "elegant", libelle: "Élégant", description: "Titre fin, tableau encadré, total final en couleur" },
+  { code: "colore", libelle: "Coloré", description: "Bandes obliques de couleur, lignes alternées" },
   { code: "compact", libelle: "Compact", description: "En-tête sur une ligne, petits caractères : idéal pour les longues listes" },
-  { code: "sobre", libelle: "Sobre", description: "Noir et blanc, économe en encre" },
+  { code: "sobre", libelle: "Sobre", description: "Épuré : entreprise à droite, couleur discrète" },
 ];
+
+/** Téléphones de l'entreprise renseignés (jusqu'à 5), dans l'ordre. */
+export function telephonesEntreprise(p: Pick<Parametres, "telephone" | "telephone2" | "telephone3" | "telephone4" | "telephone5">): string[] {
+  return [p.telephone, p.telephone2, p.telephone3, p.telephone4, p.telephone5].map((t) => t?.trim() ?? "").filter(Boolean);
+}
 
 /** Modèle d'un type de document : celui choisi pour ce type, sinon celui des factures. */
 export function modeleDuType(p: Pick<Parametres, "modele_document" | "modele_proforma" | "modele_bl">, type: Document["type"]): ModeleDocument {
@@ -58,9 +63,7 @@ export function htmlDocument(args: {
 }): string {
   const { document: d, lignes, reglements = [], parametres: p } = args;
   const modele: ModeleDocument = args.modele ?? modeleDuType(p, args.document.type);
-  // Sobre : tout en noir (économie d'encre)
-  const couleur = modele === "sobre" ? "#1f2933"
-    : estCouleurValide(args.couleur) ? args.couleur : estCouleurValide(p.couleur_document) ? p.couleur_document : "#147A2E";
+  const couleur = estCouleurValide(args.couleur) ? args.couleur : estCouleurValide(p.couleur_document) ? p.couleur_document : "#147A2E";
   const m = (v: number) => formaterMontant(v, p.symbole_devise);
   const estBL = d.type === "bl";
   const estFacture = d.type === "facture";
@@ -84,7 +87,7 @@ export function htmlDocument(args: {
     ? `<img class="logo" src="${echapper(p.logo_url)}" alt="">`
     : `<div class="logo logo-vide">${echapper(initiale)}</div>`;
 
-  const telephones = [p.telephone, p.telephone2].filter(Boolean).map(echapper).join(" · ");
+  const telephones = telephonesEntreprise(p).map(echapper).join(" · ");
   const legal = [
     p.identifiant_fiscal && `N° fiscal : ${echapper(p.identifiant_fiscal)}`,
     p.ninea && `NINEA : ${echapper(p.ninea)}`,
@@ -93,7 +96,7 @@ export function htmlDocument(args: {
   const entreprise = (taille = "") => `
     <div class="entreprise">
       <div class="nom ${taille}">${echapper(p.nom_entreprise)}</div>
-      ${p.adresse ? `<div>${echapper(p.adresse)}</div>` : ""}
+      ${p.adresse ? `<div class="adresse">${multiligne(p.adresse)}</div>` : ""}
       ${telephones ? `<div>${telephones}</div>` : ""}
       ${p.email ? `<div>${echapper(p.email)}</div>` : ""}
       ${p.site_web ? `<div>${echapper(p.site_web)}</div>` : ""}
@@ -113,6 +116,23 @@ export function htmlDocument(args: {
     `<div class="info ${classe}"><div class="etiquette${classe.includes("accent") ? " accent" : ""}">${etiquette}</div><div class="valeur">${valeur}</div></div>`;
 
   const badgeAnnule = annule ? '<span class="annule">Annulé</span>' : "";
+
+  // Numéro, dates : libellé à gauche, valeur en gras à droite (modèles Élégant et Sobre)
+  const infosTableau = `
+    <table class="infos">
+      <tr><td>${titre} n° :</td><td>${echapper(numero)} ${badgeAnnule}</td></tr>
+      <tr><td>Date :</td><td>${dateFr(d.date)}</td></tr>
+      ${estFacture && d.echeance ? `<tr><td>Échéance :</td><td>${dateFr(d.echeance)}</td></tr>` : ""}
+      ${estProforma ? `<tr><td>${libelleConditions} :</td><td>${echapper(conditions)}</td></tr>` : ""}
+      ${estBL && d.livreur?.trim() ? `<tr><td>Livreur :</td><td>${echapper(d.livreur.trim())}</td></tr>` : ""}
+    </table>`;
+  const clientSimple = `
+    <div class="client client-simple">
+      <div class="etiquette-forte">${estBL ? "Livrer à :" : "Facturer à :"}</div>
+      <div class="client-nom">${echapper(d.client_nom)}</div>
+      ${d.client_telephone ? `<div>${echapper(d.client_telephone)}</div>` : ""}
+      ${d.client_adresse ? `<div>${multiligne(d.client_adresse)}</div>` : ""}
+    </div>`;
 
   // --- En-têtes selon le modèle -------------------------------------------------
   let entete: string;
@@ -166,38 +186,55 @@ export function htmlDocument(args: {
         ${client()}`;
       break;
     case "elegant":
+      // Titre fin en haut à gauche, entreprise sur une ligne, client à gauche et informations à droite
       entete = `
-        <div class="centre">
+        <div class="ligne-haut el-haut">
+          <div class="el-titre">${titre}</div>
           ${p.logo_url ? logo : ""}
-          ${entreprise("grand centre")}
-          <div class="titre-elegant">${titre} ${badgeAnnule}</div>
-          <div class="filet"></div>
         </div>
-        <div class="bandeau bandeau-centre">
-          ${info("N°", `<strong>${echapper(numero)}</strong>`)}
-          ${info("Date", dateFr(d.date))}
-          ${estBL ? "" : info(libelleConditions, echapper(conditions))}
-          ${estBL ? "" : info(libelleMontantCle, m(montantCle), "accent montant-cle")}
-        </div>
-        ${client()}`;
+        <div class="el-entreprise"><strong>${echapper(p.nom_entreprise)}</strong>${p.adresse ? `, <span class="adresse">${echapper(p.adresse.replace(/\n/g, ", "))}</span>` : ""}${telephones ? ` · ${telephones}` : ""}</div>
+        <div class="ligne-haut espace-bas">${clientSimple}${infosTableau}</div>`;
       break;
     case "colore":
+      // Bandes obliques, logo, entreprise au centre, informations empilées à droite
       entete = `
-        <div class="bande-couleur">
-          <div class="ligne-haut">
-            <div class="identite">${logo}${entreprise()}</div>
-            <div class="droite blanc">
-              <div class="titre-blanc">${titre} ${badgeAnnule}</div>
-              <div class="numero-moyen">${echapper(numero)}</div>
-              <div>${dateFr(d.date)}</div>
-              ${estBL ? "" : `<div class="montant-blanc">${m(montantCle)}</div>`}
+        <div class="co-bande co-haut"><span class="co-plein"></span><i></i><i></i><i></i></div>
+        <div class="co-entete">
+          <div class="co-logo">${logo}</div>
+          ${entreprise()}
+          <div class="co-infos">
+            <div class="co-info"><div class="etiquette-forte">${titre}</div><div>${echapper(numero)} ${badgeAnnule}</div></div>
+            <div class="co-info"><div class="etiquette-forte">Date</div><div>${dateFr(d.date)}</div></div>
+            ${estBL ? "" : `<div class="co-info"><div class="etiquette-forte">${estProforma ? "Validité" : "Échéance"}</div><div>${echapper(conditions)}</div></div>`}
+            ${estBL ? "" : `<div class="co-info"><div class="etiquette-forte">${libelleMontantCle}</div><div class="fort">${m(montantCle)}</div></div>`}
+          </div>
+        </div>
+        <div class="co-client">
+          <div class="etiquette-forte">${estBL ? "Livrer à" : "Facturer à"}</div>
+          <div class="co-client-nom">${echapper(d.client_nom)}</div>
+          ${d.client_telephone ? `<div>${echapper(d.client_telephone)}</div>` : ""}
+          ${d.client_adresse ? `<div>${multiligne(d.client_adresse)}</div>` : ""}
+          ${estBL && d.livreur?.trim() ? `<div>Livreur : ${echapper(d.livreur.trim())}</div>` : ""}
+        </div>`;
+      break;
+    case "sobre":
+      // Titre fin et entreprise alignés à droite, client à gauche et informations à droite
+      entete = `
+        <div class="ligne-haut so-haut">
+          <div>${p.logo_url ? logo : ""}</div>
+          <div class="so-droite">
+            <div class="so-titre">${titre}</div>
+            <div class="so-entreprise">
+              <div class="nom">${echapper(p.nom_entreprise)}</div>
+              ${p.adresse ? `<div class="adresse">${multiligne(p.adresse)}</div>` : ""}
+              ${telephonesEntreprise(p).map((t) => `<div>${echapper(t)}</div>`).join("")}
+              ${p.email ? `<div>${echapper(p.email)}</div>` : ""}
+              ${p.site_web ? `<div>${echapper(p.site_web)}</div>` : ""}
+              ${legal.map((l) => `<div>${l}</div>`).join("")}
             </div>
           </div>
         </div>
-        <div class="ligne-haut espace-bas">
-          ${client()}
-          ${estBL ? "" : `<div class="colonne-droite">${info(libelleConditions, echapper(conditions), "droite")}</div>`}
-        </div>`;
+        <div class="ligne-haut espace-bas">${clientSimple}${infosTableau}</div>`;
       break;
     case "compact":
       entete = `
@@ -211,7 +248,7 @@ export function htmlDocument(args: {
         </div>
         ${client()}`;
       break;
-    default: // classique et sobre
+    default: // classique
       entete = `
         <div class="ligne-haut">
           <div class="identite">${logo}${entreprise()}</div>
@@ -316,21 +353,60 @@ export function htmlDocument(args: {
   .signature .trait { width: 160px; border-top: 1px solid #d0d5da; margin-top: 4px; }
   .signature .legende { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.04em; color: #8a949e; margin-top: 2px; }
   .pied { margin-top: 24px; font-size: 9px; color: #8a949e; text-align: center; }
-  /* Élégant */
-  .centre { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .entreprise.centre { text-align: center; }
-  .titre-elegant { margin-top: 10px; font-size: 22px; letter-spacing: .35em; text-transform: uppercase; color: ${couleur}; font-weight: 300; }
-  .filet { width: 60px; border-top: 2px solid ${couleur}; margin: 6px 0 14px; }
-  .bandeau-centre { text-align: center; border-top: 1px solid #e3e7ea; border-bottom: 1px solid #e3e7ea; padding: 10px 0; }
+  /* Communs : adresse de l'entreprise en gras, informations en tableau */
+  .entreprise .adresse, .adresse { font-weight: 700; color: #1f2933; }
+  .etiquette-forte { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #1f2933; margin-bottom: 3px; }
+  table.infos { border-collapse: collapse; font-size: 11.5px; }
+  table.infos td { padding: 2px 0; color: #5b6670; }
+  table.infos td + td { padding-left: 28px; text-align: right; font-weight: 700; color: #1f2933; white-space: nowrap; }
+  .client-simple { margin: 0; font-size: 11.5px; color: #1f2933; }
+  .client-simple .client-nom { font-size: 13px; font-weight: 400; }
+  /* Élégant (titre fin, tableau encadré, total final en couleur) */
   .m-elegant { border-top: 0; }
-  .m-elegant table.lignes th { background: transparent; color: ${couleur}; border-bottom: 2px solid ${couleur}; }
-  /* Coloré */
-  .bande-couleur { background: ${couleur}; color: #fff; margin: -12mm -14mm 18px; padding: 12mm 14mm 14px; }
-  .bande-couleur .entreprise { color: rgba(255,255,255,.85); }
-  .bande-couleur .entreprise .nom, .blanc { color: #fff; }
-  .titre-blanc { font-size: 22px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-  .montant-blanc { font-size: 18px; font-weight: 700; margin-top: 4px; }
-  .m-colore .logo-vide { background: #fff; color: ${couleur}; }
+  .el-haut { align-items: center; margin-bottom: 26px; }
+  .el-titre { font-size: 30px; font-weight: 300; letter-spacing: .08em; text-transform: uppercase; color: #333; }
+  .el-entreprise { color: #6b7680; font-size: 11.5px; margin-bottom: 18px; }
+  .el-entreprise strong, .el-entreprise .adresse { color: #4b5560; }
+  .m-elegant table.lignes { border: 1px solid #d5d9dd; }
+  .m-elegant table.lignes th { background: #f1f2f3; color: #333; font-size: 9.5px; font-weight: 700; padding: 10px; border-bottom: 1px solid #d5d9dd; }
+  .m-elegant table.lignes td { padding: 9px 10px; border-bottom: 1px solid #e3e6e9; }
+  .m-elegant table.totaux { border: 1px solid #d5d9dd; border-top: 0; width: 50%; margin-top: 0; }
+  .m-elegant table.totaux td { padding: 9px 12px; font-weight: 700; font-size: 10px; color: #333; }
+  .m-elegant table.totaux tr:last-child td { background: ${couleur}; color: #fff !important; font-size: 11.5px; padding: 11px 12px; }
+  .el-pied { margin-top: 24px; padding-top: 10px; border-top: 1px solid #d5d9dd; font-size: 10.5px; color: #4b5560; }
+  /* Coloré (bandes obliques, lignes alternées) */
+  .m-colore { border-top: 0; padding-top: 0; }
+  .co-bande { display: flex; align-items: stretch; height: 20px; gap: 6px; }
+  .co-bande .co-plein { background: ${couleur}; width: 52%; }
+  .co-bande i { display: block; width: 26px; background: ${couleur}; transform: skewX(-28deg); }
+  .co-bande i:nth-of-type(1) { opacity: .6; } .co-bande i:nth-of-type(2) { opacity: .42; } .co-bande i:nth-of-type(3) { opacity: .26; }
+  .co-haut { margin: 0 -14mm 16px; }
+  .co-haut .co-plein { margin-right: -2px; }
+  .co-bas { margin: 18px -14mm 0; justify-content: flex-end; }
+  .co-bas i:nth-of-type(1) { opacity: .26; } .co-bas i:nth-of-type(3) { opacity: .6; }
+  .co-entete { display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: start; }
+  .co-logo .logo { width: 110px; height: 110px; }
+  .co-logo .logo-vide { font-size: 52px; }
+  .co-infos { text-align: right; display: flex; flex-direction: column; gap: 8px; }
+  .co-info div:last-child { font-size: 12px; color: #4b5560; }
+  .co-client { margin: 18px 0 16px; color: #4b5560; }
+  .co-client-nom { font-size: 17px; font-weight: 700; color: #333; margin: 2px 0 4px; }
+  .m-colore table.lignes th { background: ${couleur}; padding: 10px; font-size: 9.5px; }
+  .m-colore table.lignes td { padding: 10px; border-bottom: 1px dashed ${couleur}55; }
+  .m-colore table.lignes tbody tr:nth-child(even) td { background: ${couleur}14; }
+  .m-colore table.totaux { border-bottom: 0; border-top: 1px solid ${couleur}55; padding-top: 6px; }
+  .m-colore table.totaux td { padding: 8px 10px; }
+  /* Touche FacturePlus : trait sous le nom, carte client, solde dans une pastille, merci final */
+  .m-colore .entreprise .nom::after { content: ""; display: block; width: 46px; height: 3px; border-radius: 2px; background: ${couleur}; margin: 6px 0 4px; }
+  .co-client { background: ${couleur}0d; border-left: 4px solid ${couleur}; border-radius: 0 10px 10px 0; padding: 10px 14px; display: inline-block; min-width: 46%; }
+  .m-colore table.totaux { border-collapse: separate; border-spacing: 0; }
+  .m-colore table.totaux tr:last-child td { background: ${couleur}; color: #fff !important; font-size: 13px; font-weight: 700; padding: 12px 14px; }
+  .m-colore table.totaux tr:last-child td:first-child { border-radius: 999px 0 0 999px; }
+  .m-colore table.totaux tr:last-child td { border: 0; box-shadow: none; }
+  .m-colore table.totaux tr:last-child td.n { font-size: 15px; border-radius: 0 999px 999px 0; }
+  .co-merci { margin-top: 26px; text-align: center; color: ${couleur}; font-size: 13px; font-style: italic; font-weight: 600; letter-spacing: .02em; }
+  .co-merci::before, .co-merci::after { content: "•  •  •"; display: inline-block; margin: 0 10px; opacity: .45; font-style: normal; }
+  .m-colore .pied { margin-top: 10px; }
   /* Compact */
   .m-compact { font-size: 10px; padding: 9mm 11mm 8mm; }
   .compact-haut { padding-bottom: 8px; border-bottom: 1px solid #e3e7ea; margin-bottom: 10px; }
@@ -341,10 +417,20 @@ export function htmlDocument(args: {
   .m-compact .client { margin: 0 0 10px; }
   .m-compact table.lignes td { padding: 4px 6px; }
   .m-compact table.lignes th { padding: 5px 6px; }
-  /* Sobre */
-  .m-sobre { border-top: 1px solid #1f2933; }
-  .m-sobre table.lignes th { background: #fff; color: #1f2933; border-top: 1px solid #1f2933; border-bottom: 1px solid #1f2933; }
-  .m-sobre .logo-vide { background: #fff; color: #1f2933; border: 1px solid #1f2933; }
+  /* Sobre (entreprise à droite, couleur discrète, grand total souligné) */
+  .m-sobre { border-top: 0; }
+  .so-haut { margin-bottom: 26px; }
+  .so-droite { text-align: right; }
+  .so-titre { font-size: 30px; font-weight: 300; letter-spacing: .08em; text-transform: uppercase; color: #333; margin-bottom: 14px; }
+  .so-entreprise { color: #6b7680; font-size: 11.5px; line-height: 1.55; }
+  .so-entreprise .nom { font-weight: 700; color: #4b5560; font-size: 12.5px; }
+  .m-sobre table.lignes th { background: ${couleur}40; color: #333; font-size: 9.5px; font-weight: 700; padding: 10px; }
+  .m-sobre table.lignes td { padding: 9px 10px; border-bottom: 0; }
+  .m-sobre table.lignes { border-bottom: 1px solid #d5d9dd; }
+  .m-sobre table.totaux { border-bottom: 0; width: 48%; }
+  .m-sobre table.totaux td { padding: 7px 10px; font-weight: 700; font-size: 10px; color: #333; }
+  .m-sobre table.totaux tr:last-child td { border-top: 2px solid ${couleur}; font-size: 16px; padding-top: 10px; }
+  .m-sobre table.totaux tr:last-child td.n { font-size: 18px; font-weight: 400; }
 </style></head>
 <body><div class="page m-${modele}"><div class="contenu">
   ${entete}
@@ -359,7 +445,10 @@ export function htmlDocument(args: {
     ? `<div class="images-notes">${d.images_notes.map((u) => `<img src="${echapper(u)}" alt="">`).join("")}</div>` : ""}</div>` : ""}
   ${signatures}
 </div>
+  ${modele === "elegant" ? `<div class="el-pied"><strong>${echapper(p.nom_entreprise)}</strong>${p.adresse ? `, ${echapper(p.adresse.replace(/\n/g, ", "))}` : ""}${telephones ? ` · ${telephones}` : ""}${p.email ? ` · ${echapper(p.email)}` : ""}</div>` : ""}
   ${p.pied_facture ? `<div class="pied">${multiligne(p.pied_facture)}</div>` : ""}
+  ${modele === "colore" && !p.pied_facture ? '<div class="co-merci">Merci pour votre confiance !</div>' : ""}
+  ${modele === "colore" ? '<div class="co-bande co-bas"><i></i><i></i><i></i><span class="co-plein"></span></div>' : ""}
 </div></body></html>`;
 }
 
@@ -487,7 +576,7 @@ export function htmlTicket(t: DonneesTicket & { largeur?: LargeurTicket }): stri
   <div class="c nom">${echapper(p.nom_entreprise)}</div>
   ${t.boutique ? `<div class="c">${echapper(t.boutique)}</div>` : ""}
   ${p.adresse ? `<div class="c">${multiligne(p.adresse)}</div>` : ""}
-  ${p.telephone ? `<div class="c">Tél. ${echapper(p.telephone)}${p.telephone2 ? ` / ${echapper(p.telephone2)}` : ""}</div>` : ""}
+  ${telephonesEntreprise(p).length ? `<div class="c">Tél. ${telephonesEntreprise(p).map(echapper).join(" / ")}</div>` : ""}
   ${p.ninea ? `<div class="c">NINEA ${echapper(p.ninea)}</div>` : ""}
   <hr>
   ${ligne(`Ticket ${echapper(d.numero ?? "Brouillon")}`, "")}
@@ -521,7 +610,7 @@ export function texteTicket(t: DonneesTicket): string {
     p.nom_entreprise.toUpperCase(),
     t.boutique ?? null,
     p.adresse,
-    p.telephone ? `Tél. ${p.telephone}` : null,
+    telephonesEntreprise(p).length ? `Tél. ${telephonesEntreprise(p).join(" / ")}` : null,
     trait,
     `Ticket ${d.numero ?? "Brouillon"}`,
     heureTicket(d),

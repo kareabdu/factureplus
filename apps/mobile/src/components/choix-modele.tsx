@@ -41,7 +41,7 @@ export function ChoixModele({ modele, couleur, parametres, onChange, type = 'fac
             <Pressable key={mo.code} onPress={() => onChange({ modele: mo.code })}
               accessibilityRole="radio" accessibilityState={{ selected: choisi }} accessibilityLabel={`Modèle ${mo.libelle} : ${mo.description}`}
               style={[styles.carte, { borderColor: choisi ? accent : theme.border, borderWidth: choisi ? 2 : 1, backgroundColor: theme.backgroundElement }]}>
-              <Miniature modele={mo.code} couleur={mo.code === 'sobre' ? '#1F2933' : accent} />
+              <Miniature modele={mo.code} couleur={accent} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
                 {choisi && <Icone nom="valider" taille={16} couleur={accent} />}
                 <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>{mo.libelle}</ThemedText>
@@ -128,18 +128,31 @@ function Miniature({ modele, couleur }: { modele: ModeleDocument; couleur: strin
       break;
     case 'elegant':
       entete = (
-        <View style={{ alignItems: 'center', gap: 3 }}>
-          {trait(22, 3, '#6B7680')}{trait(30, 4, couleur)}{trait(10, 1, couleur)}
-          <View style={[styles.rangee, { width: '100%', marginTop: 4 }]}>{trait(12)}{trait(12)}{trait(12)}{trait(12, 3, couleur)}</View>
-        </View>
+        <>
+          <View style={styles.rangee}>{trait(30, 4, '#6B7680')}{carre}</View>
+          <View style={{ marginTop: 4 }}>{trait('80%', 2)}</View>
+          <View style={[styles.rangee, { marginTop: 5 }]}>{textes()}<View style={{ gap: 2, alignItems: 'flex-end' }}>{trait(18)}{trait(16)}</View></View>
+        </>
       );
       break;
     case 'colore':
       entete = (
-        <View style={[styles.rangee, { backgroundColor: couleur, margin: -6, marginBottom: 0, padding: 6 }]}>
-          <View style={{ gap: 2 }}>{trait(22, 3, '#FFFFFF')}{trait(16, 2, '#FFFFFFAA')}</View>
-          <View style={{ gap: 2, alignItems: 'flex-end' }}>{trait(20, 4, '#FFFFFF')}{trait(14, 3, '#FFFFFF')}</View>
-        </View>
+        <>
+          <View style={{ flexDirection: 'row', gap: 2, margin: -6, marginBottom: 4 }}>
+            <View style={{ width: '50%', height: 4, backgroundColor: couleur }} />
+            <View style={{ width: 6, height: 4, backgroundColor: couleur, opacity: 0.6 }} />
+            <View style={{ width: 6, height: 4, backgroundColor: couleur, opacity: 0.4 }} />
+          </View>
+          <View style={styles.rangee}><View style={styles.rangee}>{carre}{textes()}</View><View style={{ gap: 2, alignItems: 'flex-end' }}>{trait(12)}{trait(14)}{trait(14, 3, couleur)}</View></View>
+        </>
+      );
+      break;
+    case 'sobre':
+      entete = (
+        <>
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>{trait(26, 4, '#6B7680')}{trait(20)}{trait(16)}</View>
+          <View style={[styles.rangee, { marginTop: 5 }]}>{textes()}<View style={{ gap: 2, alignItems: 'flex-end' }}>{trait(18)}{trait(16)}</View></View>
+        </>
       );
       break;
     case 'compact':

@@ -38,6 +38,7 @@ function Formulaire({ p }: { p: Parametres }) {
     try {
       await modifierParametres(supabase, equipeId, {
         nom_entreprise: String(f.get("nom_entreprise")).trim(), adresse: t("adresse"), telephone: t("telephone"), telephone2: t("telephone2"),
+        telephone3: t("telephone3"), telephone4: t("telephone4"), telephone5: t("telephone5"),
         email: t("email"), site_web: t("site_web"), ninea: t("ninea"), rccm: t("rccm"), identifiant_fiscal: t("identifiant_fiscal"),
         prefixe_facture: prefixe, prefixe_proforma: String(f.get("prefixe_proforma")), prefixe_bl: String(f.get("prefixe_bl")), format_numero: format,
         prefixe_ref_produit: String(f.get("prefixe_ref_produit")), ref_produit_auto: f.get("ref_produit_auto") === "on",
@@ -85,6 +86,9 @@ function Formulaire({ p }: { p: Parametres }) {
             <Champ libelle="Adresse" name="adresse" defaultValue={p.adresse ?? ""} className="sm:col-span-2" />
             <Champ libelle="Téléphone" name="telephone" defaultValue={p.telephone ?? ""} />
             <Champ libelle="Téléphone 2" name="telephone2" defaultValue={p.telephone2 ?? ""} />
+            <Champ libelle="Téléphone 3" name="telephone3" defaultValue={p.telephone3 ?? ""} />
+            <Champ libelle="Téléphone 4" name="telephone4" defaultValue={p.telephone4 ?? ""} />
+            <Champ libelle="Téléphone 5" name="telephone5" defaultValue={p.telephone5 ?? ""} />
             <Champ libelle="E-mail" name="email" type="email" defaultValue={p.email ?? ""} />
             <Champ libelle="Site web" name="site_web" defaultValue={p.site_web ?? ""} />
             <Champ libelle="NINEA" name="ninea" defaultValue={p.ninea ?? ""} />

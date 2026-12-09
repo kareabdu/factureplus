@@ -36,6 +36,9 @@ export interface Parametres {
   adresse: string | null;
   telephone: string | null;
   telephone2: string | null;
+  telephone3?: string | null;
+  telephone4?: string | null;
+  telephone5?: string | null;
   email: string | null;
   site_web: string | null;
   identifiant_fiscal: string | null;

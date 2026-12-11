@@ -1,16 +1,31 @@
-# Sauvegarde locale de la base de production (rôles, schéma, données dont auth et storage) dans sauvegardes/<date>/.
+﻿# Sauvegarde locale de la production dans sauvegardes/<date>/ : rôles, schéma, données (dont auth et storage),
+# et fichiers du stockage (photos de produits, PDF des documents, reçus) dans stockage/<espace>/.
 # Prérequis : Docker Desktop démarré, CLI Supabase connecté (npx supabase login, une fois). Aucun mot de passe :
-# le CLI utilise un rôle de connexion temporaire. Les fichiers du stockage (PDF, logos) ne sont pas inclus.
+# le CLI utilise un rôle de connexion temporaire (base) et l'accès de son compte (stockage).
 # Dossier sauvegardes/ jamais versionné (.git/info/exclude).
 #   powershell -ExecutionPolicy Bypass -File scripts/sauvegarde-supabase.ps1
-$ErrorActionPreference = "Stop"
+# « Continue » : les messages du CLI sur la sortie d'erreur (« Target: … ») ne sont pas des échecs ; chaque étape
+# vérifie son code de retour et s'arrête par throw
+$ErrorActionPreference = "Continue"
 $projet = "munketogvbztfvoiryeh"
 $racine = Split-Path $PSScriptRoot -Parent
 $dossier = Join-Path $racine ("sauvegardes\" + (Get-Date -Format "yyyy-MM-dd_HHmm"))
 New-Item -ItemType Directory -Force $dossier | Out-Null
+# Journal des exécutions (tâche planifiée « FacturePlus - sauvegarde Supabase », chaque jour à 13 h)
+Start-Transcript -Path (Join-Path $racine "sauvegardes\journal.log") -Append | Out-Null
 
+# Docker Desktop démarré au besoin (tâche planifiée), jusqu'à 3 minutes d'attente
 docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Docker Desktop n'est pas démarré." }
+if ($LASTEXITCODE -ne 0) {
+  Start-Process "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+  for ($i = 0; $i -lt 36; $i++) {
+    Start-Sleep -Seconds 5
+    docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { break }
+  }
+  if ($LASTEXITCODE -ne 0) { throw "Docker Desktop ne démarre pas." }
+  Start-Sleep -Seconds 15  # moteur prêt avant les images
+}
 
 $etapes = @(
   @{ fichier = "roles.sql";   options = @("--role-only") },
@@ -22,5 +37,26 @@ foreach ($e in $etapes) {
   & npx.cmd supabase db dump "--remote=$projet" -f $cible @($e.options)
   if ($LASTEXITCODE -ne 0 -or (Get-Item $cible).Length -eq 0) { throw "Échec : $($e.fichier)" }
 }
+# Fichiers du stockage (photos de produits, PDF des documents, reçus) : tous les espaces, dans stockage/<espace>/
+$stockage = Join-Path $dossier "stockage"
+New-Item -ItemType Directory -Force $stockage | Out-Null
+$liste = & npx.cmd supabase storage ls "--remote=$projet" --experimental --output-format json "ss:///" | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Échec : liste des espaces de stockage" }
+# Destination en chemin relatif : le CLI prend « C:\… » pour une adresse distante (schéma « c: »)
+Push-Location $dossier
+foreach ($espace in $liste.paths) {
+  $nom = $espace.TrimEnd("/")
+  & npx.cmd supabase storage cp -r -j 8 "--remote=$projet" --experimental --output-format json "ss:///$nom" "stockage/" | Out-Null
+  if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Échec : stockage $nom" }
+  $n = (Get-ChildItem (Join-Path $stockage $nom) -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+  "Stockage $nom : $n fichiers"
+}
+Pop-Location
+Remove-Item (Join-Path $dossier "supabase") -Recurse -Force -ErrorAction SilentlyContinue  # fichiers temporaires du CLI
+
 Get-ChildItem $dossier | Format-Table Name, Length
 "Sauvegarde : $dossier"
+
+# Rotation : seules les 14 sauvegardes les plus récentes sont gardées
+Get-ChildItem (Join-Path $racine "sauvegardes") -Directory | Sort-Object Name -Descending | Select-Object -Skip 14 |
+  ForEach-Object { Remove-Item $_.FullName -Recurse -Force; "Ancienne sauvegarde supprimée : $($_.Name)" }

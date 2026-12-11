@@ -57,6 +57,22 @@ Remove-Item (Join-Path $dossier "supabase") -Recurse -Force -ErrorAction Silentl
 Get-ChildItem $dossier | Format-Table Name, Length
 "Sauvegarde : $dossier"
 
+# Copie hors du PC : archive .zip dans Google Drive (Google Drive pour ordinateur, lecteur « Mon Drive » / « My Drive »),
+# dossier « Sauvegardes FacturePlus », 7 archives gardées. Sans Google Drive installé, étape ignorée.
+$monDrive = Get-PSDrive -PSProvider FileSystem | ForEach-Object { Join-Path $_.Root "Mon Drive"; Join-Path $_.Root "My Drive" } |
+  Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($monDrive) {
+  $cibleDrive = Join-Path $monDrive "Sauvegardes FacturePlus"
+  New-Item -ItemType Directory -Force $cibleDrive | Out-Null
+  $archive = Join-Path $cibleDrive ("factureplus-" + (Split-Path $dossier -Leaf) + ".zip")
+  Compress-Archive -Path (Join-Path $dossier "*") -DestinationPath $archive -CompressionLevel Optimal -Force
+  "Copie Google Drive : $archive ($([math]::Round((Get-Item $archive).Length / 1MB)) Mo)"
+  Get-ChildItem $cibleDrive -Filter "factureplus-*.zip" | Sort-Object Name -Descending | Select-Object -Skip 7 |
+    ForEach-Object { Remove-Item $_.FullName -Force; "Ancienne archive Drive supprimée : $($_.Name)" }
+} else {
+  "Google Drive pour ordinateur absent : pas de copie hors du PC"
+}
+
 # Rotation : seules les 14 sauvegardes les plus récentes sont gardées
 Get-ChildItem (Join-Path $racine "sauvegardes") -Directory | Sort-Object Name -Descending | Select-Object -Skip 14 |
   ForEach-Object { Remove-Item $_.FullName -Recurse -Force; "Ancienne sauvegarde supprimée : $($_.Name)" }

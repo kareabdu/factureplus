@@ -27,6 +27,12 @@ const DOSSIER = indexDossier >= 0
   : new URL("../exports/base44/", import.meta.url);
 const FICHIER_ETAT = new URL("../exports/base44/import-etat.json", import.meta.url);
 const ESSAI = process.argv.includes("--essai");
+// --forcer : réimporte une entreprise déjà marquée comme importée (compte supprimé puis recréé, par exemple)
+const FORCER = process.argv.includes("--forcer");
+// --vers <email> : importe l'entreprise dans ce compte FacturePlus (le titulaire a changé d'adresse ou s'est réinscrit) ;
+// l'historique des paiements n'est pas réinséré (déjà conservé en base, à rattacher au compte)
+const indexVers = process.argv.indexOf("--vers");
+const VERS = indexVers >= 0 ? (process.argv[indexVers + 1] ?? "").toLowerCase() : null;
 // --seulement email1,email2 : limite l'import à ces comptes (test sur une entreprise)
 const indexSeulement = process.argv.indexOf("--seulement");
 const SEULEMENT = indexSeulement >= 0 ? (process.argv[indexSeulement + 1] ?? "").toLowerCase().split(",").filter(Boolean) : [];
@@ -449,7 +455,7 @@ async function majProfil(u, id) {
   const email = cle(u.email);
   const a = abonnementRepris(u);
   const { error } = await sb.from("profils").update(sansVides({
-    nom_complet: texte(u.full_name, 120),
+    nom_complet: VERS ? null : texte(u.full_name, 120),
     abonnement_statut: a.statut, abonnement_plan: a.plan, abonnement_fin: a.fin,
     essai_fin: new Date().toISOString(),
   })).eq("id", id);
@@ -495,17 +501,22 @@ const existants = ESSAI ? new Map() : await comptesExistants();
 for (const [team, membres] of equipes) {
   const principal = membres[0];
   if (SEULEMENT.length && !membres.some((m) => SEULEMENT.includes(cle(m.email)))) continue;
-  if (etat.faites[team]) { bilan.push(`= ${principal.email} : déjà importé`); continue; }
+  if (etat.faites[team] && !FORCER) { bilan.push(`= ${principal.email} : déjà importé`); continue; }
   let equipe = null;
   try {
     if (ESSAI) {
-      const r = construire(team, randomUUID(), randomUUID());
+      // --json <fichier> --equipe <uuid> --proprietaire <uuid> : lignes à insérer (reprise par SQL, sans clé de service)
+      const iJson = process.argv.indexOf("--json");
+      const arg = (n) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : null; };
+      const r = construire(team, arg("--equipe") ?? randomUUID(), arg("--proprietaire") ?? randomUUID());
+      if (iJson >= 0) writeFileSync(process.argv[iJson + 1], JSON.stringify(r));
       for (const [k, v] of Object.entries(r)) if (Array.isArray(v)) totaux[k] = (totaux[k] ?? 0) + v.length;
       const a = abonnementRepris(principal);
       bilan.push(`✓ ${principal.email} (${membres.length} compte·s) — ${a.statut} jusqu'au ${a.fin ?? "?"} — ${r.produits.length} produits, ${r.documents.length} documents, ${r.clients.length} clients`);
       continue;
     }
-    const proprietaireId = await compte(principal, existants);
+    const proprietaireId = VERS ? existants.get(VERS) : await compte(principal, existants);
+    if (!proprietaireId) throw new Error(`compte ${VERS} introuvable`);
     const autres = [];
     for (const m of membres.slice(1)) autres.push(await compte(m, existants));
 
@@ -542,7 +553,7 @@ for (const [team, membres] of equipes) {
       reference: texte(p.reference, 200), transaction_id: texte(p.transaction_id, 200), statut: "paye",
       montant_recu: entier(p.amount), created_at: horodatage(p.created_date), paye_le: horodatage(p.updated_date),
     })).filter((p) => p.montant > 0);
-    await inserer("paiements_abonnement", historique);
+    if (!VERS) await inserer("paiements_abonnement", historique);
 
     etat.faites[team] = { email: principal.email, equipe_id: equipe.id, le: new Date().toISOString() };
     sauver();

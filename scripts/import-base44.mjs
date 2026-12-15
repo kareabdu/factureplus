@@ -154,7 +154,9 @@ const idParEmail = new Map(paiements.map((p) => [cle(p.user_email), p.user_id]))
 const payes = paiements.filter((p) => p.status === "paid");
 const emailsPayeurs = new Set(payes.map((p) => cle(p.user_email)));
 
-const cibles = utilisateurs.filter((u) => !u.deleted_at && (emailsPayeurs.has(cle(u.email)) || u.subscription_end_date));
+// Abonnés (payeurs ou date de fin connue) ; un compte nommé par --seulement est importé même sans paiement
+const cibles = utilisateurs.filter((u) => !u.deleted_at
+  && (emailsPayeurs.has(cle(u.email)) || u.subscription_end_date || SEULEMENT.includes(cle(u.email))));
 
 /** Abonnement repris : date de fin connue ou déduite du dernier paiement. */
 function abonnementRepris(u) {

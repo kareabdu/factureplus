@@ -54,8 +54,10 @@ export default function Confidentialite() {
       <section>
         <h2>Conservation et suppression</h2>
         <p>Vos données sont conservées tant que votre compte existe. Vous pouvez supprimer votre compte à tout moment depuis
-          l&apos;application ou le site : <strong>Mon compte → Supprimer mon compte</strong>. Votre compte, votre entreprise et toutes
-          leurs données (y compris les fichiers) sont alors effacés définitivement.</p>
+          l&apos;application ou le site : <strong>Mon compte → Supprimer mon compte</strong>. Votre compte et vos fichiers sont alors
+          effacés immédiatement. Une copie des données de votre entreprise est conservée 30 jours, dans un espace inaccessible
+          à l&apos;application, uniquement pour pouvoir la restaurer à votre demande en cas de suppression par erreur ; elle est
+          ensuite effacée définitivement.</p>
       </section>
 
       <section>

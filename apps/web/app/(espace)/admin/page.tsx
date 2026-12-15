@@ -2,8 +2,9 @@
 
 import {
   csvUtilisateurs, definirAbonnement, finProposee, formaterMontant, FORMULES, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT,
-  LIBELLES_STATUTS_PAIEMENT, listerPaiementsPlateforme, listerUtilisateursPlateforme, ORDRE_FORMULES, PLANS_ABONNEMENT, prolongerEssai,
-  statistiquesPlateforme, TONS_ETATS_ACCES, type EtatAcces, type FormuleAbonnement, type PlanAbonnement, type UtilisateurPlateforme,
+  LIBELLES_STATUTS_PAIEMENT, listerComptesSupprimes, listerPaiementsPlateforme, listerUtilisateursPlateforme, ORDRE_FORMULES,
+  PLANS_ABONNEMENT, prolongerEssai, restaurerCompte, statistiquesPlateforme, TONS_ETATS_ACCES, type CompteSupprime, type EtatAcces,
+  type FormuleAbonnement, type PlanAbonnement, type UtilisateurPlateforme,
 } from "@factureplus/core";
 import { useDeferredValue, useState } from "react";
 
@@ -17,21 +18,23 @@ const date = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}
 
 export default function Administration() {
   const { estAdmin } = useEquipe();
-  const [vue, setVue] = useState<"utilisateurs" | "paiements">("utilisateurs");
+  const [vue, setVue] = useState<"utilisateurs" | "paiements" | "supprimes">("utilisateurs");
   const [filtre, setFiltre] = useState<EtatAcces | "">("");
   const [recherche, setRecherche] = useState("");
   const r = useDeferredValue(recherche);
   const [choisi, setChoisi] = useState<UtilisateurPlateforme | null>(null);
+  const [supprime, setSupprime] = useState<CompteSupprime | null>(null);
   const { donnees, erreur, recharger } = useDonnees(
     () => (estAdmin
-      ? Promise.all([statistiquesPlateforme(supabase), listerUtilisateursPlateforme(supabase, r), listerPaiementsPlateforme(supabase)])
+      ? Promise.all([statistiquesPlateforme(supabase), listerUtilisateursPlateforme(supabase, r), listerPaiementsPlateforme(supabase),
+        listerComptesSupprimes(supabase, r)])
       : Promise.resolve(null)),
     [estAdmin, r],
   );
 
   if (!estAdmin) return <Vide icone="admin" titre="Réservé aux administrateurs de FacturePlus" />;
   if (!donnees && !erreur) return <Chargement />;
-  const [stats, utilisateurs, paiements] = donnees ?? [null, [], []];
+  const [stats, utilisateurs, paiements, supprimes] = donnees ?? [null, [], [], []];
   const liste = filtre ? utilisateurs.filter((u) => u.etat === filtre) : utilisateurs;
 
   function exporter() {
@@ -60,7 +63,8 @@ export default function Administration() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segments libelle="Vue" valeur={vue} onChange={setVue}
-          options={[{ valeur: "utilisateurs", libelle: "Utilisateurs" }, { valeur: "paiements", libelle: "Paiements" }]} />
+          options={[{ valeur: "utilisateurs", libelle: "Utilisateurs" }, { valeur: "paiements", libelle: "Paiements" },
+            { valeur: "supprimes", libelle: "Comptes supprimés" }]} />
         {vue === "utilisateurs" && (
           <>
             <Liste value={filtre} onChange={(e) => setFiltre(e.target.value as EtatAcces | "")} className="w-40">
@@ -69,6 +73,9 @@ export default function Administration() {
             </Liste>
             <Recherche valeur={recherche} onChange={setRecherche} placeholder="E-mail, nom, entreprise…" className="min-w-56 flex-1" />
           </>
+        )}
+        {vue === "supprimes" && (
+          <Recherche valeur={recherche} onChange={setRecherche} placeholder="E-mail ou nom…" className="min-w-56 flex-1" />
         )}
       </div>
 
@@ -91,6 +98,33 @@ export default function Administration() {
             ))}
           </Tableau>
         </Carte>
+      ) : vue === "supprimes" ? (
+        <>
+          <p className="mb-3 text-sm text-muted">
+            Boutiques des comptes supprimés, gardées 30 jours puis effacées définitivement. Pour restaurer, le commerçant
+            doit d&apos;abord recréer un compte.
+          </p>
+          <Carte sansMarge>
+            <Tableau entetes={[{ libelle: "Compte" }, { libelle: "Boutique" }, { libelle: "Supprimé le" }, { libelle: "Effacé le" }, { libelle: "Contenu" }, { libelle: "État" }]}
+              vide={supprimes.length === 0 ? <Vide icone="compte" titre="Aucun compte supprimé ces 30 derniers jours" /> : undefined}>
+              {supprimes.map((c) => (
+                <tr key={c.id} onClick={() => setSupprime(c)} className="cursor-pointer hover:bg-surface-retrait">
+                  <td className="px-4 py-3">
+                    <span className="font-medium">{c.nom_complet || c.email}</span>
+                    {c.nom_complet && <span className="block text-xs text-muted">{c.email}</span>}
+                  </td>
+                  <td className="px-4 py-3 text-muted">{c.boutiques ?? "Aucune boutique"}</td>
+                  <td className="px-4 py-3 text-muted">{date(c.supprime_le)}</td>
+                  <td className="px-4 py-3 text-muted">{date(c.expire_le)}</td>
+                  <td className="px-4 py-3 text-muted">{c.produits} produits · {c.documents} documents</td>
+                  <td className="px-4 py-3">
+                    {c.restaure_le ? <Badge ton="succes">Restauré</Badge> : <Badge ton="attention">À restaurer</Badge>}
+                  </td>
+                </tr>
+              ))}
+            </Tableau>
+          </Carte>
+        </>
       ) : (
         <Carte sansMarge>
           <Tableau entetes={[{ libelle: "Date" }, { libelle: "Compte" }, { libelle: "Formule" }, { libelle: "Moyen" }, { libelle: "Statut" }, { libelle: "Montant", droite: true }]}
@@ -113,6 +147,9 @@ export default function Administration() {
 
       <Modale ouverte={!!choisi} titre={choisi?.entreprise || choisi?.email || "Compte"} onFermer={() => setChoisi(null)}>
         {choisi && <FicheCompte key={choisi.id} u={choisi} onFin={async () => { setChoisi(null); await recharger(); }} />}
+      </Modale>
+      <Modale ouverte={!!supprime} titre={supprime?.boutiques || supprime?.email || "Compte supprimé"} onFermer={() => setSupprime(null)}>
+        {supprime && <FicheSupprime key={supprime.id} c={supprime} onFin={recharger} />}
       </Modale>
     </>
   );
@@ -207,6 +244,53 @@ function FicheCompte({ u, onFin }: { u: UtilisateurPlateforme; onFin: () => Prom
             )}
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+function FicheSupprime({ c, onFin }: { c: CompteSupprime; onFin: () => Promise<void> }) {
+  const [email, setEmail] = useState(c.email ?? "");
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [succes, setSucces] = useState<string | null>(null);
+  const [encours, setEncours] = useState(false);
+
+  async function restaurer() {
+    if (!window.confirm(`Restaurer ${c.boutiques ?? "les boutiques"} dans le compte ${email.trim()} ?`)) return;
+    setEncours(true);
+    setErreur(null);
+    try {
+      const r = await restaurerCompte(supabase, c.id, email);
+      setSucces(`Restauré : ${r.boutiques} boutique(s), ${r.produits} produits, ${r.documents} documents.`);
+      await onFin();
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+    setEncours(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {erreur && <Alerte>{erreur}</Alerte>}
+      {succes && <Alerte type="succes">{succes}</Alerte>}
+      <div>
+        <Info libelle="E-mail" valeur={c.email ?? "—"} />
+        {c.nom_complet && <Info libelle="Nom" valeur={c.nom_complet} />}
+        <Info libelle="Boutiques" valeur={c.boutiques ?? "Aucune"} />
+        <Info libelle="Contenu" valeur={`${c.produits} produits, ${c.documents} documents`} />
+        <Info libelle="Supprimé le" valeur={date(c.supprime_le)} />
+        <Info libelle="Effacé définitivement le" valeur={date(c.expire_le)} fort />
+        {c.restaure_le && <Info libelle="Restauré le" valeur={`${date(c.restaure_le)} dans ${c.restaure_vers_email ?? "—"}`} />}
+      </div>
+      {!c.restaure_le && !succes && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-border p-4">
+          <p className="font-medium">Restaurer dans un compte</p>
+          <Champ libelle="E-mail du compte FacturePlus" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            aide="Le commerçant doit avoir recréé son compte. Boutiques, stock, documents, numérotation et abonnement en cours sont repris." />
+          <div>
+            <Bouton chargement={encours} disabled={!email.trim()} onClick={restaurer}>Restaurer</Bouton>
+          </div>
+        </div>
       )}
     </div>
   );

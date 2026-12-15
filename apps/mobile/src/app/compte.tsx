@@ -50,10 +50,10 @@ function MonCompte() {
   async function supprimerCompte() {
     const nomEntreprise = equipe ? `l'entreprise « ${equipe.nom} »` : 'votre entreprise';
     if (!(await confirmer('Supprimer mon compte ?',
-      `Votre compte, ${nomEntreprise} et toutes leurs données (produits, ventes, achats, dépenses, fichiers) seront supprimés définitivement.`,
+      `Votre compte, ${nomEntreprise} et toutes leurs données (produits, ventes, achats, dépenses, fichiers) seront supprimés. Les données restent récupérables 30 jours sur demande à l'assistance, puis sont effacées définitivement.`,
       'Continuer', true))) return;
     if (!(await confirmer('Confirmer la suppression',
-      "Cette action est irréversible. Un abonnement en cours n'est pas remboursé.", 'Supprimer définitivement', true))) return;
+      "Passé 30 jours, plus rien ne pourra être récupéré. Un abonnement en cours n'est pas remboursé.", 'Supprimer définitivement', true))) return;
     setChargement('suppression');
     try {
       await supprimerMonCompte(supabase, equipe?.id ?? null);
@@ -99,7 +99,7 @@ function MonCompte() {
       </Section>
 
       <Section titre="Supprimer mon compte">
-        <Info libelle="Effet" valeur="Compte, entreprise et données effacés définitivement" />
+        <Info libelle="Effet" valeur="Compte et entreprise supprimés, données effacées après 30 jours" />
         <Bouton titre="Supprimer mon compte" variante="danger" onPress={supprimerCompte} chargement={chargement === 'suppression'} />
       </Section>
     </Ecran>

@@ -101,8 +101,9 @@ function MonCompte() {
         </Carte>
         <Carte titre="Supprimer mon compte">
           <p className="mb-3 text-sm text-muted">
-            Supprime définitivement votre compte, votre entreprise et toutes ses données (produits, ventes, achats,
-            dépenses, fichiers). Cette action est irréversible.
+            Supprime votre compte, votre entreprise et toutes ses données (produits, ventes, achats, dépenses, fichiers).
+            Les fichiers sont effacés aussitôt ; les données restent récupérables 30 jours sur demande à l&apos;assistance
+            (suppression par erreur), puis sont effacées définitivement.
           </p>
           <Bouton variante="danger" icone="supprimer" onClick={() => { setConfirmation(""); setErreurSuppression(null); setSuppression(true); }}>
             Supprimer mon compte
@@ -114,7 +115,8 @@ function MonCompte() {
         <div className="flex flex-col gap-4">
           <Alerte>
             Votre compte, {equipe ? <>l&apos;entreprise « {equipe.nom} » </> : "votre entreprise "}et toutes leurs données
-            seront supprimés définitivement. Un abonnement en cours n&apos;est pas remboursé.
+            seront supprimés. Les données restent récupérables 30 jours sur demande à l&apos;assistance, puis sont effacées
+            définitivement. Un abonnement en cours n&apos;est pas remboursé.
           </Alerte>
           {erreurSuppression && <Alerte>{erreurSuppression}</Alerte>}
           <Champ libelle={`Tapez ${MOT_CONFIRMATION_SUPPRESSION} pour confirmer`} value={confirmation}

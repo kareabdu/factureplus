@@ -71,6 +71,31 @@ export async function listerPaiementsPlateforme(sb: SupabaseClient, limite = 200
   return lignes.map((p) => ({ ...p, montant: Number(p.montant) }));
 }
 
+/** Compte supprimé encore restaurable (corbeille de 30 jours). */
+export interface CompteSupprime {
+  id: string;
+  email: string | null;
+  nom_complet: string | null;
+  boutiques: string | null;
+  produits: number;
+  documents: number;
+  supprime_le: string;
+  expire_le: string;
+  restaure_le: string | null;
+  restaure_vers_email: string | null;
+}
+
+export async function listerComptesSupprimes(sb: SupabaseClient, recherche = ""): Promise<CompteSupprime[]> {
+  return verifier(await sb.rpc("admin_comptes_supprimes", { p_recherche: recherche.trim() || null })) ?? [];
+}
+
+/** Restaure les boutiques d'un compte supprimé dans le compte FacturePlus de cet e-mail (le commerçant réinscrit). */
+export async function restaurerCompte(
+  sb: SupabaseClient, archiveId: string, email: string,
+): Promise<{ boutiques: number; produits: number; documents: number }> {
+  return verifier(await sb.rpc("admin_restaurer_compte", { p_archive: archiveId, p_email: email.trim() }));
+}
+
 /**
  * Active (formule + période + date de fin, montant encaissé facultatif) ou arrête l'accès (plan null).
  * formule null : formule du compte inchangée.

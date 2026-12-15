@@ -120,6 +120,12 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
 - **Suppression de compte** (exigence App Store) : `public.supprimer_mon_compte()` (supprime les équipes possédées dans l'ordre
   imposé par les clés « restrict », puis `auth.users`) ; fichiers du stockage supprimés avant, côté client (`supprimerMonCompte`).
   Toute nouvelle table liée à une équipe par une clé « on delete restrict » doit y être ajoutée.
+  **Corbeille** : avant la suppression, `prive.archiver_compte` copie les boutiques possédées (une entrée JSON par table de
+  `prive.tables_boutique()`, ordre de restauration) dans `prive.comptes_supprimes`, gardée 30 jours (purge pg_cron
+  `purger-comptes-supprimes`). Restauration par un administrateur dans le compte recréé : `admin_restaurer_compte(archive,
+  email)` (identifiants d'origine, ancien utilisateur remplacé partout, abonnement et paiements repris, déclencheurs neutralisés
+  par `prive.suppression_compte`, propriétaire inséré en dernier : aucune notification) ; liste `admin_comptes_supprimes`.
+  Web : Administration › Comptes supprimés. Toute nouvelle table métier avec `equipe_id` doit être ajoutée à `tables_boutique`.
 - **Connexion** : e-mail (code à l'inscription), Google (web et mobile), Apple (iOS natif, `signInWithIdToken`).
   Pages publiques `/confidentialite` et `/assistance` (groupe `(legal)`), liées depuis l'app (exigence App Store).
 - **Modèles de documents** : 8 mises en page (`MODELES_DOCUMENT`, `impression.ts`), un modèle par type

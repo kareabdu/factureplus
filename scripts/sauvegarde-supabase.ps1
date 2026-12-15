@@ -1,7 +1,7 @@
-﻿# Sauvegarde locale de la production dans sauvegardes/<date>/ : rôles, schéma, données (dont auth et storage),
-# et fichiers du stockage (photos de produits, PDF des documents, reçus) dans stockage/<espace>/.
+﻿# Sauvegarde locale de la base de production dans sauvegardes/<date>/ : rôles, schéma et données (dont auth).
+# Les fichiers du stockage (photos, PDF) ne sont pas sauvegardés.
 # Prérequis : Docker Desktop démarré, CLI Supabase connecté (npx supabase login, une fois). Aucun mot de passe :
-# le CLI utilise un rôle de connexion temporaire (base) et l'accès de son compte (stockage).
+# le CLI utilise un rôle de connexion temporaire.
 # Dossier sauvegardes/ jamais versionné (.git/info/exclude).
 #   powershell -ExecutionPolicy Bypass -File scripts/sauvegarde-supabase.ps1
 # « Continue » : les messages du CLI sur la sortie d'erreur (« Target: … ») ne sont pas des échecs ; chaque étape
@@ -37,23 +37,6 @@ foreach ($e in $etapes) {
   & npx.cmd supabase db dump "--remote=$projet" -f $cible @($e.options)
   if ($LASTEXITCODE -ne 0 -or (Get-Item $cible).Length -eq 0) { throw "Échec : $($e.fichier)" }
 }
-# Fichiers du stockage (photos de produits, PDF des documents, reçus) : tous les espaces, dans stockage/<espace>/
-$stockage = Join-Path $dossier "stockage"
-New-Item -ItemType Directory -Force $stockage | Out-Null
-$liste = & npx.cmd supabase storage ls "--remote=$projet" --experimental --output-format json "ss:///" | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0) { throw "Échec : liste des espaces de stockage" }
-# Destination en chemin relatif : le CLI prend « C:\… » pour une adresse distante (schéma « c: »)
-Push-Location $dossier
-foreach ($espace in $liste.paths) {
-  $nom = $espace.TrimEnd("/")
-  & npx.cmd supabase storage cp -r -j 8 "--remote=$projet" --experimental --output-format json "ss:///$nom" "stockage/" | Out-Null
-  if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Échec : stockage $nom" }
-  $n = (Get-ChildItem (Join-Path $stockage $nom) -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
-  "Stockage $nom : $n fichiers"
-}
-Pop-Location
-Remove-Item (Join-Path $dossier "supabase") -Recurse -Force -ErrorAction SilentlyContinue  # fichiers temporaires du CLI
-
 Get-ChildItem $dossier | Format-Table Name, Length
 "Sauvegarde : $dossier"
 

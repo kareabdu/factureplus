@@ -139,6 +139,9 @@ export default function Parametres() {
               if (c.modele) maj(typeModele === 'proforma' ? { modele_proforma: c.modele } : typeModele === 'bl' ? { modele_bl: c.modele } : { modele_document: c.modele });
             }} />
         )}
+        <Interrupteur libelle="Image des produits sur les documents" valeur={!!s.images_produits_document}
+          onChange={(images_produits_document) => maj({ images_produits_document })}
+          aide="Colonne « Image » (photo du produit) sur les factures, proformas et bons de livraison. Vide pour un article sans photo." />
       </Section>
 
       <Section titre="Signature des factures">

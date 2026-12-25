@@ -71,6 +71,8 @@ export interface Parametres {
   /** Modèle des proformas et des bons de livraison (null : celui des factures) */
   modele_proforma?: ModeleDocument | null;
   modele_bl?: ModeleDocument | null;
+  /** Colonne « Image » du produit sur les documents (désactivée par défaut) */
+  images_produits_document?: boolean;
 }
 
 export type ParametresModifiables = Partial<Omit<Parametres, "equipe_id">>;
@@ -242,6 +244,8 @@ export interface LigneDocument {
   total?: number;
   /** Factures : emplacement d'où sort ce produit (null = celui de la facture) */
   emplacement_id?: string | null;
+  /** Affichage seulement (lu avec le document, jamais enregistré) : image du produit */
+  image_url?: string | null;
 }
 
 export interface EnteteDocument {

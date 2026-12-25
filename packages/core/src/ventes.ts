@@ -47,7 +47,19 @@ export async function chargerDocument(
     sb.from("document_lignes").select("*").eq("document_id", id).order("position").then(verifier),
     sb.from("reglements").select("*").eq("document_id", id).order("date").then(verifier),
   ]);
-  return { document: document as Document, lignes: (lignes ?? []) as LigneDocument[], reglements: (reglements ?? []) as Reglement[] };
+  return {
+    document: document as Document, lignes: await avecImagesProduits(sb, (lignes ?? []) as LigneDocument[]),
+    reglements: (reglements ?? []) as Reglement[],
+  };
+}
+
+/** Image des produits des lignes (colonne « Image » des documents) ; sans image : ligne inchangée. */
+async function avecImagesProduits(sb: SupabaseClient, lignes: LigneDocument[]): Promise<LigneDocument[]> {
+  const ids = [...new Set(lignes.map((l) => l.produit_id).filter((id): id is string => !!id))];
+  if (!ids.length) return lignes;
+  const { data } = await sb.from("produits").select("id, image_url").in("id", ids);
+  const images = new Map((data ?? []).map((p: { id: string; image_url: string | null }) => [p.id, p.image_url]));
+  return lignes.map((l) => (l.produit_id && images.get(l.produit_id) ? { ...l, image_url: images.get(l.produit_id) } : l));
 }
 
 /** Crée (id null) ou met à jour un brouillon. Renvoie son id. */

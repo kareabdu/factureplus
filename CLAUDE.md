@@ -136,6 +136,8 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   (`parametres.modele_document` pour les factures, `modele_proforma` / `modele_bl`, null = celui des factures ;
   `modeleDuType`). Mobile : vrai aperçu par `components/apercu-html.tsx` (react-native-webview, pincer pour zoomer ;
   `.web.tsx` = cadre réduit), dans les paramètres, l'éditeur et la fiche d'un document.
+  PDF : lignes d'un même produit fusionnées à l'affichage (`fusionnerLignesProduit`, prix identique). Colonne « Image » du produit
+  en option (`parametres.images_produits_document`, désactivée par défaut ; `chargerDocument` ajoute `image_url` aux lignes).
 - **Liens courts des PDF** (WhatsApp) : `<site>/d/<code>` (redirection dans `next.config.ts`) → fonction Edge
   `lien-pdf` (sans JWT) → lien signé de 5 min. Codes dans `liens_documents` (RPC `lien_court_document`, 30 jours).
   Table technique de partage : volontairement sans `a_exiger_abonnement` (un compte expiré peut envoyer ses documents).

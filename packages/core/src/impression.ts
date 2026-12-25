@@ -267,8 +267,11 @@ export function htmlDocument(args: {
 
   // --- Articles et totaux (communs) ---------------------------------------------
   // Un même produit sur plusieurs lignes (plusieurs emplacements) : une seule ligne sur le document
+  // Colonne « Image » du produit (option des paramètres) : cellule vide sans image
+  const avecImages = !!p.images_produits_document;
   const lignesHtml = fusionnerLignesProduit(lignes).map((l) => `
     <tr>
+      ${avecImages ? `<td class="img">${l.image_url ? `<img src="${echapper(l.image_url)}" alt="">` : ""}</td>` : ""}
       <td>${echapper(l.designation)}${l.description ? `<div class="desc">${echapper(l.description)}</div>` : ""}</td>
       <td class="n">${formaterQuantite(l.quantite)}</td>
       <td>${echapper(l.unite ?? "")}</td>
@@ -338,6 +341,8 @@ export function htmlDocument(args: {
   table.lignes td { padding: 7px 8px; border-bottom: 1px solid #e3e7ea; vertical-align: top; }
   .n { text-align: right; white-space: nowrap; }
   table.lignes th.n { text-align: right; }
+  table.lignes .img { width: 44px; padding-right: 0; }
+  table.lignes td.img img { display: block; width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }
   .espace-bas { margin-bottom: 22px; }
   .fort { font-weight: 700; }
   .desc { color: #8a949e; font-size: 9.5px; margin-top: 2px; }
@@ -437,7 +442,7 @@ export function htmlDocument(args: {
 <body><div class="page m-${modele}"><div class="contenu">
   ${entete}
   <table class="lignes">
-    <thead><tr><th>Nom</th><th class="n">Qté</th><th>Unité</th>${estBL ? "" : '<th class="n">Prix</th><th class="n">Montant</th>'}</tr></thead>
+    <thead><tr>${avecImages ? '<th class="img">Image</th>' : ""}<th>Nom</th><th class="n">Qté</th><th>Unité</th>${estBL ? "" : '<th class="n">Prix</th><th class="n">Montant</th>'}</tr></thead>
     <tbody>${lignesHtml}</tbody>
   </table>
   ${totaux}

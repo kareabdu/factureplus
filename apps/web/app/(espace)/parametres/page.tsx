@@ -23,6 +23,7 @@ function Formulaire({ p }: { p: Parametres }) {
   const [modele, setModele] = useState<ModeleDocument>(p.modele_document ?? "classique");
   // Proformas et bons de livraison : modèle propre ou celui des factures (null)
   const [modeleProforma, setModeleProforma] = useState<ModeleDocument | null>(p.modele_proforma ?? null);
+  const [imagesProduits, setImagesProduits] = useState(p.images_produits_document ?? false);
   const [modeleBl, setModeleBl] = useState<ModeleDocument | null>(p.modele_bl ?? null);
   const [typeModele, setTypeModele] = useState<TypeDocument>("facture");
   const [couleur, setCouleur] = useState(p.couleur_document);
@@ -47,6 +48,7 @@ function Formulaire({ p }: { p: Parametres }) {
         taxe_type: taxe, taxe_nom: String(f.get("taxe_nom") ?? p.taxe_nom), taxe_taux: Number(String(f.get("taxe_taux") ?? "0").replace(",", ".")) || 0,
         taxe_incluse: f.get("taxe_incluse") === "on", conditions_defaut: t("conditions_defaut"), pied_facture: t("pied_facture"),
         couleur_document: couleur, modele_document: modele, modele_proforma: modeleProforma, modele_bl: modeleBl, logo_url: logo,
+        images_produits_document: imagesProduits,
       });
       await rafraichir();
       setMessage({ type: "succes", texte: "Paramètres enregistrés." });
@@ -137,7 +139,7 @@ function Formulaire({ p }: { p: Parametres }) {
           {typeModele === "facture" || (typeModele === "proforma" ? modeleProforma : modeleBl) !== null ? (
             <ChoixModele key={typeModele} type={typeModele} sansCouleur={typeModele !== "facture"}
               modele={typeModele === "facture" ? modele : (typeModele === "proforma" ? modeleProforma : modeleBl) ?? modele}
-              couleur={couleur} parametres={{ ...p, logo_url: logo, modele_proforma: modeleProforma, modele_bl: modeleBl }}
+              couleur={couleur} parametres={{ ...p, logo_url: logo, modele_proforma: modeleProforma, modele_bl: modeleBl, images_produits_document: imagesProduits }}
               onChange={(c) => {
                 if (c.modele) (typeModele === "facture" ? setModele : typeModele === "proforma" ? setModeleProforma : setModeleBl)(c.modele);
                 if (c.couleur) setCouleur(c.couleur);
@@ -145,6 +147,10 @@ function Formulaire({ p }: { p: Parametres }) {
           ) : (
             <p className="text-sm text-muted">Les {typeModele === "proforma" ? "proformas" : "bons de livraison"} utilisent le modèle des factures.</p>
           )}
+          <div className="mt-4">
+            <Case libelle="Image des produits sur les documents" checked={imagesProduits} onChange={(e) => setImagesProduits(e.target.checked)}
+              aide="Ajoute une colonne « Image » (photo du produit) aux factures, proformas et bons de livraison. Vide pour un article sans photo." />
+          </div>
         </Carte>
         <Carte titre="Signature des factures">
           <div className="flex flex-wrap items-center justify-between gap-4">

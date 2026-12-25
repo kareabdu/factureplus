@@ -240,6 +240,8 @@ export interface LigneDocument {
   quantite: number;
   taxable: boolean;
   total?: number;
+  /** Factures : emplacement d'où sort ce produit (null = celui de la facture) */
+  emplacement_id?: string | null;
 }
 
 export interface EnteteDocument {

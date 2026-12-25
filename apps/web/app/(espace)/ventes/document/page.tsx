@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  annulerDocument, calculerTotaux, choisirEmplacementDocument, chargerDocument, documentModifiable, envoyerImageProduit, convertirProforma, creerBonLivraison, enregistrerDocument, enregistrerReglement,
+  annulerDocument, calculerTotaux, choisirEmplacementDocument, chargerDocument, dateModifiable, documentModifiable, modifierDateDocument, envoyerImageProduit, convertirProforma, creerBonLivraison, enregistrerDocument, enregistrerReglement,
   formaterMontant, formaterQuantite, LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, CLIENT_DE_PASSAGE, ligneDepuisArticleLibre, ligneDepuisProduit, lireMontant, lireQuantite,
   refuserProforma, resteAPayer, statutAffiche, supprimerBrouillon, supprimerReglement, totalLigne, validerDocument,
   type Document, type EnteteDocument, type LigneDocument, type ModePaiement, type Reglement, type TypeDocument,
@@ -49,16 +49,18 @@ let compteur = 0;
 
 /** État d'un document sérialisé (sans les clés d'affichage) pour repérer les modifications. */
 function signatureDocument(entete: EnteteDocument, lignes: Ligne[]): string {
-  return JSON.stringify([entete, lignes.map(({ produit_id, designation, unite, prix_unitaire, quantite, taxable }) =>
-    [produit_id, designation, unite, prix_unitaire, quantite, taxable])]);
+  return JSON.stringify([entete, lignes.map(({ produit_id, designation, unite, prix_unitaire, quantite, taxable, emplacement_id }) =>
+    [produit_id, designation, unite, prix_unitaire, quantite, taxable, emplacement_id ?? null])]);
 }
 
 function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; document: Document | null; lignesInitiales: LigneDocument[] }) {
   const router = useRouter();
-  const { equipeId, parametres, multiEmplacements, emplacementCourant, peut } = useEquipe();
+  const { equipeId, parametres, multiEmplacements, emplacementCourant, emplacements, peut } = useEquipe();
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
   // Emplacement d'où sort le stock de la facture (choix proposé à partir de deux emplacements)
   const [emplacement, setEmplacement] = useState<string | null>(d ? d.emplacement_id ?? null : emplacementCourant?.id ?? null);
+  // Emplacement des lignes sans emplacement propre : celui de la facture, sinon le principal
+  const emplacementLignes = emplacement ?? emplacements.find((x) => x.principal)?.id ?? "";
   const [entete, setEntete] = useState<EnteteDocument>(() => d ? {
     client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
     date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [],
@@ -157,7 +159,8 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
             <div className="border-b border-border p-4">
               <ChoixProduit placeholder="Ajouter un produit ou un article déjà saisi : nom, référence, code-barres…"
                 onChoisir={(p) => setLignes((ls) => {
-                  const i = ls.findIndex((l) => l.produit_id === p.id);
+                  // Même produit déjà facturé depuis l'emplacement de la facture : quantité + 1 (sinon nouvelle ligne)
+                  const i = ls.findIndex((l) => l.produit_id === p.id && !l.emplacement_id);
                   if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, quantite: l.quantite + 1 } : l));
                   return [...ls, { ...ligneDepuisProduit(p), cle: ++compteur, stock: p.quantite }];
                 })}
@@ -177,6 +180,16 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
                       : <input value={l.designation} onChange={(e) => maj(l.cle, { designation: e.target.value })} placeholder="Désignation"
                         className="h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm" />}
                     {l.stock !== undefined && type === "facture" && l.quantite > l.stock && <div className="text-xs text-warning">Stock disponible : {formaterQuantite(l.stock)}</div>}
+                    {/* Factures : emplacement d'où sort ce produit (le même produit peut sortir de plusieurs emplacements) */}
+                    {type === "facture" && multiEmplacements && l.produit_id && (
+                      <select aria-label="Sortie du stock depuis" value={l.emplacement_id ?? emplacementLignes}
+                        onChange={(e) => maj(l.cle, { emplacement_id: e.target.value === emplacementLignes ? null : e.target.value })}
+                        className="mt-1 h-8 max-w-full rounded-lg border border-border bg-surface px-2 text-xs text-muted">
+                        {emplacements.filter((x) => x.actif || x.id === l.emplacement_id).map((x) => (
+                          <option key={x.id} value={x.id}>Depuis : {x.nom}{x.id === emplacementLignes ? " (facture)" : ""}</option>
+                        ))}
+                      </select>
+                    )}
                   </td>
                   <td className="px-4 py-2">
                     <input defaultValue={formaterQuantite(l.quantite)} key={`q${l.quantite}`} inputMode="decimal" aria-label="Quantité"
@@ -288,7 +301,10 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
           <Tableau entetes={[{ libelle: "Désignation" }, { libelle: "Quantité", droite: true }, ...(d.type === "bl" ? [] : [{ libelle: "Prix unitaire", droite: true }, { libelle: "Montant", droite: true }])]}>
             {lignes.map((l) => (
               <tr key={l.id}>
-                <td className="px-4 py-3">{l.produit_id ? <Link href={`/produits/fiche?id=${l.produit_id}`} className="hover:underline">{l.designation}</Link> : l.designation}</td>
+                <td className="px-4 py-3">
+                  {l.produit_id ? <Link href={`/produits/fiche?id=${l.produit_id}`} className="hover:underline">{l.designation}</Link> : l.designation}
+                  {multiEmplacements && l.emplacement_id && <span className="block text-xs text-muted">Depuis : {nomEmplacement(l.emplacement_id)}</span>}
+                </td>
                 <td className="montant px-4 py-3 text-right">{formaterQuantite(l.quantite)} {l.unite}</td>
                 {d.type !== "bl" && <>
                   <td className="montant px-4 py-3 text-right">{m(l.prix_unitaire)}</td>
@@ -339,7 +355,21 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
             </Carte>
           )}
           {d.type === "facture" && multiEmplacements && <Carte titre="Stock"><Info libelle="Emplacement" valeur={nomEmplacement(d.emplacement_id)} /></Carte>}
-          {d.type === "bl" && d.livreur && <Carte titre="Livraison"><Info libelle="Livreur" valeur={d.livreur} /></Carte>}
+          {d.type === "bl" && (d.livreur || (dateModifiable(d) && (d.statut === "brouillon" || peut("modifier_valide")))) && (
+            <Carte titre="Livraison">
+              {d.livreur && <Info libelle="Livreur" valeur={d.livreur} />}
+              {/* Date du bon modifiable même validé (vendeur : brouillon seulement) */}
+              {dateModifiable(d) && (d.statut === "brouillon" || peut("modifier_valide")) && (
+                <div className="mt-2">
+                  <Champ libelle="Date du bon" type="date" defaultValue={d.date} key={d.date}
+                    onBlur={(e) => {
+                      const date = e.target.value;
+                      if (date && date !== d.date) void executer("date", async () => { await modifierDateDocument(supabase, d.id, date); await recharger(); });
+                    }} />
+                </div>
+              )}
+            </Carte>
+          )}
           {d.source_id && <Link href={`/ventes/document?id=${d.source_id}`} className="text-sm text-primary hover:underline">{d.type === "bl" ? "Voir la facture d'origine" : "Voir la proforma d'origine"} →</Link>}
         </div>
       </div>
@@ -347,9 +377,12 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
       <Modale ouverte={livraison} titre="Bon de livraison" onFermer={() => setLivraison(false)}>
         <form className="flex flex-col gap-4" onSubmit={(e) => {
           e.preventDefault();
-          const livreur = String(new FormData(e.currentTarget).get("livreur") ?? "");
-          void executer("bl", async () => { setLivraison(false); router.push(`/ventes/document?id=${await creerBonLivraison(supabase, d.id, livreur)}`); });
+          const f = new FormData(e.currentTarget);
+          const livreur = String(f.get("livreur") ?? "");
+          const date = String(f.get("date") ?? "") || null;
+          void executer("bl", async () => { setLivraison(false); router.push(`/ventes/document?id=${await creerBonLivraison(supabase, d.id, livreur, date)}`); });
         }}>
+          <Champ libelle="Date du bon" name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required />
           <Champ libelle="Nom du livreur" name="livreur" maxLength={100} autoFocus placeholder="Ex. Moussa Diack"
             aide="Affiché sur le bon de livraison. Facultatif." />
           <div className="flex justify-end gap-2">

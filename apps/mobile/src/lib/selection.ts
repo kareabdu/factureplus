@@ -64,24 +64,29 @@ export type LigneEditee = {
   quantite: number;
   taxable: boolean;
   stock?: number;
+  /** Factures : emplacement d'où sort le produit (null = celui de la facture) */
+  emplacement_id?: string | null;
 };
 
 export type ResultatArticle = { action: 'enregistrer'; ligne: LigneEditee } | { action: 'supprimer' };
 
 let ligneInitiale: LigneEditee | null = null;
 let controleStock = false;
+let emplacementDocument: string | null = null;
 
 /** Ligne à pré-remplir dans l'écran Article (lue une seule fois à son ouverture). */
 export function lireLigneInitiale() {
-  return { ligne: ligneInitiale, controleStock };
+  return { ligne: ligneInitiale, controleStock, emplacementDocument };
 }
 
 /**
  * Ouvre l'écran Article. `ligne` absente = nouvel article.
- * `stock` : afficher l'alerte de stock insuffisant (factures).
+ * `stock` : factures (alerte de stock insuffisant, choix de l'emplacement de la ligne).
+ * `emplacement` : emplacement de la facture (null = principal), proposé par défaut.
  */
-export function editerArticle(ligne: LigneEditee | null, stock = false) {
+export function editerArticle(ligne: LigneEditee | null, stock = false, emplacement: string | null = null) {
   ligneInitiale = ligne;
   controleStock = stock;
+  emplacementDocument = emplacement;
   return attendre<ResultatArticle>('article', () => router.push('/document/article'));
 }

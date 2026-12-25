@@ -12,7 +12,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react
 
 import { ApercuHtml } from '@/components/apercu-html';
 import { ChampDate, versIso } from '@/components/champ-date';
-import { ChoixEmplacement } from '@/components/emplacements';
+import { ChoixEmplacement, useNomEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Badge, Bouton, BoutonIcone, ChargementPlein, Ecran, useReveler, useRevelerAuFocus } from '@/components/ui';
@@ -40,6 +40,7 @@ const dansJours = (iso: string, n: number) => {
 export default function EditerDocument() {
   const params = useLocalSearchParams<{ id?: string; type?: TypeDocument; client_id?: string }>();
   const { equipeId, parametres, multiEmplacements, emplacementCourant, peut } = useEquipe();
+  const nomEmplacement = useNomEmplacement();
   const theme = useTheme();
   // Emplacement d'où sort le stock de la facture (choix proposé à partir de deux emplacements)
   const [emplacement, setEmplacement] = useState<string | null>(params.id ? null : emplacementCourant?.id ?? null);
@@ -102,7 +103,7 @@ export default function EditerDocument() {
         date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [] };
       const lignesChargees = l.map((x) => ({
         produit_id: x.produit_id, designation: x.designation, unite: x.unite ?? null, prix_unitaire: x.prix_unitaire,
-        quantite: x.quantite, taxable: x.taxable, cle: ++compteur,
+        quantite: x.quantite, taxable: x.taxable, emplacement_id: x.emplacement_id ?? null, cle: ++compteur,
       }));
       setLignes(lignesChargees);
       // État chargé = déjà enregistré : pas d'enregistrement automatique sans modification
@@ -140,7 +141,7 @@ export default function EditerDocument() {
   }, [apercu, parametres, existant, type, entete, taxe, totaux, dejaPaye, lignes]);
 
   async function article(ligne?: Ligne) {
-    const r = await editerArticle(ligne ?? null, type === 'facture');
+    const r = await editerArticle(ligne ?? null, type === 'facture', emplacement);
     if (!r) return;
     if (r.action === 'supprimer') {
       if (ligne) setLignes((ls) => ls.filter((l) => l.cle !== ligne.cle));
@@ -272,6 +273,7 @@ export default function EditerDocument() {
                 <ThemedText type="smallBold" style={{ fontSize: 16 }} numberOfLines={2}>{l.designation}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   {formaterQuantite(l.quantite)} {l.unite ?? ''} × {m(l.prix_unitaire)}
+                  {type === 'facture' && multiEmplacements && l.emplacement_id ? ` · ${nomEmplacement(l.emplacement_id)}` : ''}
                 </ThemedText>
                 {type === 'facture' && l.stock !== undefined && l.quantite > l.stock && (
                   <ThemedText type="small" style={{ color: theme.warning }}>Stock disponible : {formaterQuantite(l.stock)}</ThemedText>
@@ -475,6 +477,6 @@ const styles = StyleSheet.create({
 
 /** État d'un document sérialisé (sans les clés d'affichage) pour repérer les modifications. */
 function signatureDocument(entete: EnteteDocument, lignes: Ligne[]): string {
-  return JSON.stringify([entete, lignes.map(({ produit_id, designation, unite, prix_unitaire, quantite, taxable }) =>
-    [produit_id, designation, unite, prix_unitaire, quantite, taxable])]);
+  return JSON.stringify([entete, lignes.map(({ produit_id, designation, unite, prix_unitaire, quantite, taxable, emplacement_id }) =>
+    [produit_id, designation, unite, prix_unitaire, quantite, taxable, emplacement_id ?? null])]);
 }

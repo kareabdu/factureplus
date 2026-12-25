@@ -1,12 +1,13 @@
 import {
-  annulerDocument, chargerDocument, htmlDocument, documentModifiable, convertirProforma, formaterMontant, formaterQuantite,
-  LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, refuserProforma, resteAPayer, statutAffiche, supprimerReglement,
+  annulerDocument, chargerDocument, htmlDocument, dateModifiable, documentModifiable, convertirProforma, formaterMontant, formaterQuantite,
+  LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, modifierDateDocument, refuserProforma, resteAPayer, statutAffiche, supprimerReglement,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
+import { ChampDate } from '@/components/champ-date';
 import { ThemedText } from '@/components/themed-text';
 import { ApercuHtml } from '@/components/apercu-html';
 import { Badge, Bouton, BoutonIcone, Carte, ChargementPlein, Ecran, ErreurChargement, Info, LigneListe, Section } from '@/components/ui';
@@ -129,7 +130,7 @@ export default function VoirDocument() {
         <Section titre={`Articles (${lignes.length})`}>
           {lignes.map((l, i) => (
             <LigneListe key={l.id ?? i} titre={l.designation}
-              sousTitre={d.type === 'bl' ? `${formaterQuantite(l.quantite)} ${l.unite ?? ''}` : `${formaterQuantite(l.quantite)} × ${m(l.prix_unitaire)}`}
+              sousTitre={`${d.type === 'bl' ? `${formaterQuantite(l.quantite)} ${l.unite ?? ''}` : `${formaterQuantite(l.quantite)} × ${m(l.prix_unitaire)}`}${multiEmplacements && l.emplacement_id ? ` · ${nomEmplacement(l.emplacement_id)}` : ''}`}
               droite={d.type === 'bl' ? undefined : m(l.total ?? 0)}
               onPress={l.produit_id ? () => router.push(`/produit/${l.produit_id}`) : undefined} />
           ))}
@@ -159,6 +160,16 @@ export default function VoirDocument() {
         )}
 
         {d.type === 'bl' && d.livreur && <Carte><Info libelle="Livreur" valeur={d.livreur} /></Carte>}
+        {/* Bon de livraison : date modifiable même validé (vendeur : brouillon seulement) */}
+        {dateModifiable(d) && (d.statut === 'brouillon' || peut('modifier_valide')) && (
+          <Carte>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two }}>
+              <ThemedText type="smallBold">Date du bon</ThemedText>
+              <ChampDate libelle="Date du bon de livraison" valeur={d.date}
+                onChange={(date) => executer('date', async () => { await modifierDateDocument(supabase, d.id, date); await recharger(); vibrerSucces(); })} />
+            </View>
+          </Carte>
+        )}
         {d.type === 'facture' && multiEmplacements && <Carte><Info libelle="Emplacement" valeur={nomEmplacement(d.emplacement_id)} /></Carte>}
         {d.source_id && (
           <LigneListe icone="document" titre={d.type === 'bl' ? 'Facture d’origine' : 'Proforma d’origine'} onPress={() => router.push(`/document/${d.source_id}`)} />

@@ -6,6 +6,7 @@ import { Stack } from 'expo-router';
 import { useDeferredValue, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Bouton, Ecran, ListeOptions } from '@/components/ui';
@@ -17,10 +18,13 @@ import { supabase } from '@/lib/supabase';
 
 /** Saisie d'une ligne : produit du catalogue ou désignation libre, prix, quantité, unité. */
 export default function Article() {
-  const { equipeId, parametres } = useEquipe();
+  const { equipeId, parametres, emplacements } = useEquipe();
   const theme = useTheme();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
-  const [{ ligne: initiale, controleStock }] = useState(lireLigneInitiale);
+  const [{ ligne: initiale, controleStock, emplacementDocument }] = useState(lireLigneInitiale);
+  // Emplacement de la facture (sinon principal) : valeur par défaut des lignes
+  const emplacementDefaut = emplacementDocument ?? emplacements.find((e) => e.principal)?.id ?? null;
+  const [emplacement, setEmplacement] = useState<string | null>(initiale?.emplacement_id ?? emplacementDefaut);
 
   const [designation, setDesignation] = useState(initiale?.designation ?? '');
   const [produitId, setProduitId] = useState<string | null>(initiale?.produit_id ?? null);
@@ -55,7 +59,9 @@ export default function Article() {
   // Ligne complète (désignation, quantité, prix lisible) : enregistrée aussi à la fermeture par geste ou retour
   const ligneValide: LigneEditee | null = designation.trim() && qte > 0 && !(lireMontant(prix) == null && prix.trim())
     ? { produit_id: produitId, designation: designation.trim(), unite: unite.trim() || null, prix_unitaire: prixUnitaire,
-        quantite: qte, taxable, stock }
+        quantite: qte, taxable, stock,
+        // Même emplacement que la facture : la ligne suit la facture (null)
+        emplacement_id: controleStock && produitId && emplacement && emplacement !== emplacementDefaut ? emplacement : null }
     : null;
   const derniereLigne = useRef<LigneEditee | null>(null);
   useEffect(() => { derniereLigne.current = ligneValide; });
@@ -193,6 +199,10 @@ export default function Article() {
             </View>
           )}
         </Bloc>
+
+        {controleStock && produitId && (
+          <ChoixEmplacement libelle="Sortie du stock depuis" valeur={emplacement} onChange={(e) => setEmplacement(e ?? emplacementDefaut)} />
+        )}
 
         {controleStock && stock !== undefined && qte > stock && (
           <Alerte type="attention">

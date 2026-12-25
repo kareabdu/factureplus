@@ -54,8 +54,8 @@ export async function chargerDocument(
 export async function enregistrerDocument(
   sb: SupabaseClient, equipeId: string, type: TypeDocument, id: string | null, entete: EnteteDocument, lignes: LigneDocument[],
 ): Promise<string> {
-  const lignesPropres = lignes.map(({ produit_id, designation, description, unite, prix_unitaire, quantite, taxable }) => ({
-    produit_id, designation, description, unite, prix_unitaire, quantite, taxable,
+  const lignesPropres = lignes.map(({ produit_id, designation, description, unite, prix_unitaire, quantite, taxable, emplacement_id }) => ({
+    produit_id, designation, description, unite, prix_unitaire, quantite, taxable, emplacement_id: emplacement_id ?? null,
   }));
   return verifier(await sb.rpc("enregistrer_document", {
     p_equipe: equipeId, p_type: type, p_id: id, p_entete: entete, p_lignes: lignesPropres,
@@ -85,9 +85,22 @@ export async function refuserProforma(sb: SupabaseClient, id: string) {
   verifier(await sb.rpc("refuser_proforma", { p_proforma: id }));
 }
 
-/** Bon de livraison depuis une facture validée, avec le nom du livreur affiché sur le bon (renvoie son id). */
-export async function creerBonLivraison(sb: SupabaseClient, factureId: string, livreur?: string | null): Promise<string> {
-  return verifier(await sb.rpc("creer_bl", { p_facture: factureId, p_livreur: livreur?.trim() || null }));
+/**
+ * Bon de livraison depuis une facture validée, avec le nom du livreur affiché sur le bon et sa date
+ * (AAAA-MM-JJ, aujourd'hui par défaut). Renvoie son id.
+ */
+export async function creerBonLivraison(sb: SupabaseClient, factureId: string, livreur?: string | null, date?: string | null): Promise<string> {
+  return verifier(await sb.rpc("creer_bl", { p_facture: factureId, p_livreur: livreur?.trim() || null, p_date: date || null }));
+}
+
+/** Date d'un bon de livraison, même validé (pas annulé) : même règle que public.modifier_date_document. */
+export function dateModifiable(d: Pick<Document, "type" | "statut">): boolean {
+  return d.type === "bl" && d.statut !== "annule";
+}
+
+/** Change la date d'un bon de livraison (AAAA-MM-JJ). Vendeur : réservé au gérant une fois le bon validé. */
+export async function modifierDateDocument(sb: SupabaseClient, id: string, date: string) {
+  verifier(await sb.rpc("modifier_date_document", { p_document: id, p_date: date }));
 }
 
 export async function enregistrerReglement(

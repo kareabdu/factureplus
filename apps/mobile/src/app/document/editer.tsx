@@ -307,7 +307,7 @@ export default function EditerDocument() {
           </View>
         </Bloc>
 
-        {type === 'facture' && <ChoixEmplacement libelle="Emplacement (sortie du stock)" valeur={emplacement} onChange={setEmplacement} />}
+        {type === 'facture' && <ChoixEmplacement libelle="Emplacement par défaut" valeur={emplacement} onChange={setEmplacement} />}
 
         {/* Échéance (factures) */}
         {type === 'facture' && (

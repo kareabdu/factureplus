@@ -229,7 +229,7 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
           </Carte>
           <Carte titre="Détails">
             <div className="flex flex-col gap-4">
-              {type === "facture" && <ChoixEmplacement libelle="Emplacement (sortie du stock)" valeur={emplacement} onChange={setEmplacement} />}
+              {type === "facture" && <ChoixEmplacement libelle="Emplacement par défaut" valeur={emplacement} onChange={setEmplacement} />}
               <Champ libelle="Date" type="date" value={entete.date ?? ""} onChange={(e) => setEntete((x) => ({ ...x, date: e.target.value }))} />
               {type === "facture" && <Champ libelle="Échéance" type="date" value={entete.echeance ?? ""} onChange={(e) => setEntete((x) => ({ ...x, echeance: e.target.value || null }))} />}
               <Zone libelle="Conditions" value={entete.conditions ?? ""} onChange={(e) => setEntete((x) => ({ ...x, conditions: e.target.value }))}

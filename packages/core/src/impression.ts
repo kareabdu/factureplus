@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { traduireErreur } from "./erreurs";
+import { fusionnerLignesProduit } from "./fusion-lignes";
 import { LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, resteAPayer } from "./libelles";
 import { formaterMontant, formaterQuantite } from "./montants";
 import type { Document, LigneDocument, ModeleDocument, Parametres, Reglement } from "./types";
@@ -265,7 +266,8 @@ export function htmlDocument(args: {
   }
 
   // --- Articles et totaux (communs) ---------------------------------------------
-  const lignesHtml = lignes.map((l) => `
+  // Un même produit sur plusieurs lignes (plusieurs emplacements) : une seule ligne sur le document
+  const lignesHtml = fusionnerLignesProduit(lignes).map((l) => `
     <tr>
       <td>${echapper(l.designation)}${l.description ? `<div class="desc">${echapper(l.description)}</div>` : ""}</td>
       <td class="n">${formaterQuantite(l.quantite)}</td>

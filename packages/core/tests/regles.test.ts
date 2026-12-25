@@ -275,3 +275,22 @@ test("abonnement par formule (même barème que le SQL)", async () => {
   assert.equal(emplacementsMax("equipe"), 3);
   assert.equal(emplacementsMax("pro"), null);
 });
+
+test("PDF : lignes d'un même produit fusionnées", async () => {
+  const { fusionnerLignesProduit } = await import("../src/fusion-lignes.ts");
+  const riz = { produit_id: "p1", designation: "Riz", unite: "sac", prix_unitaire: 15000, taxable: true };
+  const lignes = [
+    { ...riz, quantite: 3, total: 45000, emplacement_id: null },
+    { produit_id: null, designation: "Livraison", prix_unitaire: 2000, quantite: 1, taxable: true, total: 2000 },
+    { ...riz, quantite: 5, total: 75000, emplacement_id: "depot" },
+    { ...riz, prix_unitaire: 14000, quantite: 1, total: 14000 },
+    { produit_id: null, designation: "Livraison", prix_unitaire: 2000, quantite: 1, taxable: true, total: 2000 },
+  ];
+  const f = fusionnerLignesProduit(lignes);
+  assert.equal(f.length, 4);
+  assert.deepEqual([f[0].designation, f[0].quantite, f[0].total, f[0].emplacement_id], ["Riz", 8, 120000, null]);
+  assert.equal(f[1].designation, "Livraison"); // lignes libres jamais fusionnées
+  assert.equal(f[2].prix_unitaire, 14000); // prix différent : ligne gardée
+  assert.equal(f.reduce((s, l) => s + (l.total ?? 0), 0), lignes.reduce((s, l) => s + l.total, 0));
+  assert.equal(fusionnerLignesProduit([{ ...riz, quantite: 0.1 }, { ...riz, quantite: 0.2 }])[0].quantite, 0.3);
+});

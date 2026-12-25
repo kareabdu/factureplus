@@ -36,3 +36,4 @@ export * from "./listes";
 export * from "./signature";
 export * from "./inscription";
 export * from "./produits-pdf";
+export * from "./fusion-lignes";

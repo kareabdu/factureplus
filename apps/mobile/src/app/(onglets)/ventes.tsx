@@ -61,7 +61,7 @@ export default function Ventes() {
           ListHeaderComponent={
             <View style={{ gap: Spacing.three, marginBottom: Spacing.two }}>
               <ThemedText type="subtitle">Ventes</ThemedText>
-              <Pastilles options={[{ code: 'facture', libelle: 'Factures' }, { code: 'proforma', libelle: 'Proformas' }, { code: 'bl', libelle: 'Livraisons' }]}
+              <Pastilles options={[{ code: 'facture', libelle: 'Factures' }, { code: 'proforma', libelle: 'Proformas' }, { code: 'bl', libelle: 'Livraisons' }, { code: 'avoir', libelle: 'Avoirs' }]}
                 valeur={type} onChange={(t) => { setType(t); setVue('tout'); }} />
               <Recherche valeur={recherche} onChange={setRecherche} placeholder="Numéro ou client…" />
               <Pastilles options={vues} valeur={vue} onChange={setVue} />
@@ -83,13 +83,14 @@ export default function Ventes() {
             </View>
           }
           ListEmptyComponent={chargement ? undefined : (
-            <Vide icone="ventes" titre={`Aucun${type === 'facture' ? 'e facture' : type === 'proforma' ? 'e proforma' : ' bon de livraison'}`}
-              texte={type === 'bl' ? 'Les bons de livraison se créent depuis une facture validée.' : undefined} />
+            <Vide icone="ventes" titre={`Aucun${type === 'facture' ? 'e facture' : type === 'proforma' ? 'e proforma' : type === 'avoir' ? ' avoir' : ' bon de livraison'}`}
+              texte={type === 'bl' ? 'Les bons de livraison se créent depuis une facture validée.'
+                : type === 'avoir' ? 'Un avoir se crée depuis une facture validée.' : undefined} />
           )}
           renderItem={({ item }) => <LigneDocument d={item} symbole={symbole} />}
           ItemSeparatorComponent={() => <View style={{ height: Spacing.two }} />}
         />
-        {type !== 'bl' && (
+        {type !== 'bl' && type !== 'avoir' && (
           <BoutonFlottant libelle={`Nouvelle ${LIBELLES_TYPE_DOCUMENT[type].toLowerCase()}`}
             onPress={() => router.push({ pathname: '/document/editer', params: { type } })} />
         )}

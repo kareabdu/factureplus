@@ -50,6 +50,7 @@ export interface Parametres {
   prefixe_proforma: string;
   prefixe_bl: string;
   prefixe_avoir: string;
+  prefixe_acompte?: string;
   format_numero: string;
   prefixe_ref_produit: string;
   ref_produit_auto: boolean;
@@ -193,9 +194,11 @@ export interface Client {
   notes: string | null;
 }
 
-export type TypeDocument = "facture" | "proforma" | "bl";
+/** avoir : note de crédit sur une facture (documents.source_id) */
+export type TypeDocument = "facture" | "proforma" | "bl" | "avoir";
 export type StatutDocument = "brouillon" | "emis" | "paye" | "accepte" | "refuse" | "annule";
-export type ModePaiement = "especes" | "wave" | "orange_money" | "carte" | "virement" | "cheque" | "credit" | "autre";
+/** avoir / acompte : imputation d'un crédit du client (jamais saisis comme un encaissement) */
+export type ModePaiement = "especes" | "wave" | "orange_money" | "carte" | "virement" | "cheque" | "credit" | "autre" | "avoir" | "acompte";
 
 export interface Document {
   id: string;
@@ -230,6 +233,8 @@ export interface Document {
   /** Auteur (vendeur) */
   user_id?: string | null;
   created_at: string;
+  /** Avoir : produits remis en stock à la validation (sinon simple remise) */
+  retour_stock?: boolean;
 }
 
 export interface LigneDocument {
@@ -259,6 +264,8 @@ export interface EnteteDocument {
   notes?: string | null;
   /** Images sous les notes (URL publiques du stockage « produits »), 4 au plus. */
   images_notes?: string[];
+  /** Avoir : produits remis en stock à la validation */
+  retour_stock?: boolean;
 }
 
 export interface Reglement {
@@ -268,9 +275,38 @@ export interface Reglement {
   mode: ModePaiement;
   date: string;
   reference: string | null;
-  /** Compte de trésorerie crédité (null : crédit) */
+  /** Compte de trésorerie crédité (null : crédit, avoir ou acompte) */
   compte_id?: string | null;
+  /** Imputation d'un avoir ou d'un acompte */
+  avoir_id?: string | null;
+  acompte_id?: string | null;
   created_at: string;
+}
+
+/** Acompte versé par un client avant sa facture (encaissé en trésorerie à la réception) */
+export interface AcompteClient {
+  id: string;
+  equipe_id: string;
+  client_id: string;
+  numero: string;
+  date: string;
+  montant: number;
+  mode: ModePaiement;
+  compte_id: string | null;
+  reference: string | null;
+  notes: string | null;
+  statut: "valide" | "annule";
+  created_at: string;
+}
+
+/** Crédit d'un client : acompte ou avoir validé, avec son reste disponible */
+export interface CreditClient {
+  type: "acompte" | "avoir";
+  id: string;
+  numero: string;
+  date: string;
+  montant: number;
+  disponible: number;
 }
 
 export type StatutAchat = "brouillon" | "recu" | "annule";

@@ -4,7 +4,7 @@ import {
   annulerDocument, calculerTotaux, choisirEmplacementDocument, chargerDocument, dateModifiable, documentModifiable, modifierDateDocument, envoyerImageProduit, convertirProforma, creerBonLivraison, enregistrerDocument, enregistrerReglement,
   formaterMontant, formaterQuantite, LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, CLIENT_DE_PASSAGE, ligneDepuisArticleLibre, ligneDepuisProduit, lireMontant, lireQuantite,
   refuserProforma, resteAPayer, statutAffiche, supprimerBrouillon, supprimerReglement, totalLigne, validerDocument,
-  type Document, type EnteteDocument, type LigneDocument, type ModePaiement, type Reglement, type TypeDocument,
+  type Document, type EnteteDocument, type LigneDocument, type ModePaiement, type Reglement, type TypeDocument, avoirsDeFacture, creditsClient, creerAvoir, imputerCredit, type CreditClient,
 } from "@factureplus/core";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,7 +15,7 @@ import { ChoixProduit, ChoixTiers } from "@/components/choix";
 import { ChoixEmplacement, useNomEmplacement } from "@/components/emplacements";
 import { ChoixCompte } from "@/components/tresorerie";
 import { Icone } from "@/components/icones";
-import { Alerte, Badge, Bouton, Carte, Champ, ChampMontant, Chargement, EnTetePage, Info, LienBouton, Liste, Modale, Tableau, Zone } from "@/components/ui";
+import { Alerte, Badge, Bouton, Carte, Case, Champ, ChampMontant, Chargement, EnTetePage, Info, LienBouton, Liste, Modale, Tableau, Zone } from "@/components/ui";
 import { useDonnees, useEquipe } from "@/lib/espace";
 import { imprimerDocument } from "@/lib/impression";
 import { supabase } from "@/lib/supabase";
@@ -64,6 +64,7 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
   const [entete, setEntete] = useState<EnteteDocument>(() => d ? {
     client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
     date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [],
+    ...(d.type === "avoir" ? { retour_stock: d.retour_stock ?? true } : {}),
   } : { client_nom: "", date: new Date().toISOString().slice(0, 10) });
   const [lignes, setLignes] = useState<Ligne[]>(() => lignesInitiales.map((l) => ({ ...l, cle: ++compteur })));
   const [erreur, setErreur] = useState<string | null>(null);
@@ -72,8 +73,8 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
   // Identifiant du brouillon, créé au premier enregistrement automatique d'un nouveau document
   const [idBrouillon, setIdBrouillon] = useState<string | null>(d?.id ?? null);
   const idRef = useRef<string | null>(d?.id ?? null);
-  // Un brouillon suit les paramètres actuels ; un document validé garde sa taxe d'origine
-  const totaux = calculerTotaux(lignes, d && !brouillon
+  // Un brouillon suit les paramètres actuels ; un document validé (et un avoir, même brouillon) garde sa taxe d'origine
+  const totaux = calculerTotaux(lignes, d && (!brouillon || d.type === "avoir")
     ? { taxe_type: d.taxe_type, taxe_nom: d.taxe_nom, taxe_taux: d.taxe_taux, taxe_incluse: d.taxe_incluse }
     : { taxe_type: parametres?.taxe_type ?? "aucune", taxe_nom: parametres?.taxe_nom ?? "TVA", taxe_taux: parametres?.taxe_taux ?? 0, taxe_incluse: parametres?.taxe_incluse ?? false });
   const maj = (cle: number, c: Partial<Ligne>) => setLignes((ls) => ls.map((l) => (l.cle === cle ? { ...l, ...c } : l)));
@@ -181,12 +182,12 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
                         className="h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm" />}
                     {l.stock !== undefined && type === "facture" && l.quantite > l.stock && <div className="text-xs text-warning">Stock disponible : {formaterQuantite(l.stock)}</div>}
                     {/* Factures : emplacement d'où sort ce produit (le même produit peut sortir de plusieurs emplacements) */}
-                    {type === "facture" && multiEmplacements && l.produit_id && (
-                      <select aria-label="Sortie du stock depuis" value={l.emplacement_id ?? emplacementLignes}
+                    {(type === "facture" || (type === "avoir" && entete.retour_stock !== false)) && multiEmplacements && l.produit_id && (
+                      <select aria-label={type === "avoir" ? "Retour en stock dans" : "Sortie du stock depuis"} value={l.emplacement_id ?? emplacementLignes}
                         onChange={(e) => maj(l.cle, { emplacement_id: e.target.value === emplacementLignes ? null : e.target.value })}
                         className="mt-1 h-8 max-w-full rounded-lg border border-border bg-surface px-2 text-xs text-muted">
                         {emplacements.filter((x) => x.actif || x.id === l.emplacement_id).map((x) => (
-                          <option key={x.id} value={x.id}>Depuis : {x.nom}{x.id === emplacementLignes ? " (facture)" : ""}</option>
+                          <option key={x.id} value={x.id}>{type === "avoir" ? "Retour dans" : "Depuis"} : {x.nom}{x.id === emplacementLignes ? " (facture)" : ""}</option>
                         ))}
                       </select>
                     )}
@@ -230,6 +231,11 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
           <Carte titre="Détails">
             <div className="flex flex-col gap-4">
               {type === "facture" && <ChoixEmplacement libelle="Emplacement par défaut" valeur={emplacement} onChange={setEmplacement} />}
+              {type === "avoir" && (
+                <Case libelle="Remettre les produits en stock" checked={entete.retour_stock !== false}
+                  onChange={(e) => setEntete((x) => ({ ...x, retour_stock: e.target.checked }))}
+                  aide="Retour de marchandises. Décochez pour une simple remise (geste commercial) sans effet sur le stock." />
+              )}
               <Champ libelle="Date" type="date" value={entete.date ?? ""} onChange={(e) => setEntete((x) => ({ ...x, date: e.target.value }))} />
               {type === "facture" && <Champ libelle="Échéance" type="date" value={entete.echeance ?? ""} onChange={(e) => setEntete((x) => ({ ...x, echeance: e.target.value || null }))} />}
               <Zone libelle="Conditions" value={entete.conditions ?? ""} onChange={(e) => setEntete((x) => ({ ...x, conditions: e.target.value }))}
@@ -261,7 +267,13 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
   const [erreur, setErreur] = useState<string | null>(null);
   const [encaisser, setEncaisser] = useState(false);
   const [livraison, setLivraison] = useState(false);
+  const [credit, setCredit] = useState(false);
   const [occupe, setOccupe] = useState<string | null>(null);
+  // Facture : ses avoirs, et les crédits disponibles du client (acomptes, avoirs)
+  const avoirs = useDonnees(() => (d.type === "facture" ? avoirsDeFacture(supabase, d.id) : Promise.resolve([])), [d.id, d.statut, d.montant_paye]);
+  const credits = useDonnees(() => (d.type === "facture" && d.client_id ? creditsClient(supabase, d.client_id) : Promise.resolve([])),
+    [d.id, d.client_id, d.montant_paye]);
+  const creditsDisponibles = (credits.donnees ?? []).filter((c) => c.disponible > 0);
   const s = statutAffiche(d);
   const reste = resteAPayer(d);
   const libelle = LIBELLES_TYPE_DOCUMENT[d.type];
@@ -278,6 +290,13 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
         description={<span className="flex items-center gap-2">{new Date(`${d.date}T00:00:00`).toLocaleDateString("fr-FR")} <Badge ton={s.ton}>{s.libelle}</Badge></span>}
         action={<>
           {d.type === "facture" && d.statut === "emis" && <Bouton onClick={() => setEncaisser(true)}>Encaisser</Bouton>}
+          {d.type === "facture" && d.statut === "emis" && creditsDisponibles.length > 0 && (
+            <Bouton variante="secondaire" onClick={() => setCredit(true)}>Utiliser un crédit</Bouton>
+          )}
+          {d.type === "facture" && (d.statut === "emis" || d.statut === "paye") && peut("annuler") && (
+            <Bouton variante="secondaire" chargement={occupe === "avoir"}
+              onClick={() => executer("avoir", async () => router.push(`/ventes/document?id=${await creerAvoir(supabase, d.id)}`))}>Créer un avoir</Bouton>
+          )}
           {documentModifiable(d) && peut("modifier_valide") && <LienBouton href={`/ventes/document?id=${d.id}&modifier=1`} variante="secondaire">Modifier</LienBouton>}
           <Bouton variante="secondaire" icone="imprimer" chargement={occupe === "imprimer"} onClick={() => executer("imprimer", () => imprimerDocument(d.id, parametres!))}>Imprimer / PDF</Bouton>
           {d.type === "proforma" && d.statut === "emis" && <>
@@ -289,7 +308,9 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
           )}
           {["emis", "paye"].includes(d.statut) && peut("annuler") && (
             <Bouton variante="danger" chargement={occupe === "annuler"} onClick={() => {
-              if (window.confirm(d.type === "facture" ? "Annuler la facture ? Le stock sera réintégré. Action définitive." : "Annuler ce document ? Action définitive."))
+              if (window.confirm(d.type === "facture" ? "Annuler la facture ? Le stock sera réintégré. Action définitive."
+                : d.type === "avoir" ? "Annuler l'avoir ? Son imputation sur la facture est retirée et le stock retourné ressort. Action définitive."
+                : "Annuler ce document ? Action définitive."))
                 void executer("annuler", async () => { await annulerDocument(supabase, d.id); await recharger(); });
             }}>Annuler</Bouton>
           )}
@@ -370,7 +391,27 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
               )}
             </Carte>
           )}
-          {d.source_id && <Link href={`/ventes/document?id=${d.source_id}`} className="text-sm text-primary hover:underline">{d.type === "bl" ? "Voir la facture d'origine" : "Voir la proforma d'origine"} →</Link>}
+          {d.type === "avoir" && (
+            <Carte titre="Avoir">
+              <Info libelle="Nature" valeur={d.retour_stock === false ? "Remise (sans retour en stock)" : "Retour de marchandises"} />
+              <p className="mt-2 text-sm text-muted">Imputé d&apos;office sur la facture d&apos;origine ; le reste éventuel est un crédit du client, utilisable sur ses autres factures.</p>
+            </Carte>
+          )}
+          {(avoirs.donnees ?? []).length > 0 && (
+            <Carte titre="Avoirs" sansMarge>
+              <ul className="divide-y divide-border">
+                {(avoirs.donnees ?? []).map((a) => (
+                  <li key={a.id}>
+                    <Link href={`/ventes/document?id=${a.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-surface-retrait">
+                      <span>{a.numero ?? "Brouillon"} <Badge ton={statutAffiche(a).ton}>{statutAffiche(a).libelle}</Badge></span>
+                      <span className="montant font-medium">{m(a.total)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Carte>
+          )}
+          {d.source_id && <Link href={`/ventes/document?id=${d.source_id}`} className="text-sm text-primary hover:underline">{d.type === "proforma" ? "Voir la proforma d'origine" : d.type === "facture" ? "Voir la proforma d'origine" : "Voir la facture d'origine"} →</Link>}
         </div>
       </div>
 
@@ -392,10 +433,58 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
         </form>
       </Modale>
 
+      <Modale ouverte={credit} titre="Utiliser un crédit du client" onFermer={() => setCredit(false)}>
+        <FormCredit document={d} reste={reste} credits={creditsDisponibles}
+          onFait={async () => { setCredit(false); await Promise.all([recharger(), credits.recharger()]); }} />
+      </Modale>
+
       <Modale ouverte={encaisser} titre="Encaisser un règlement" onFermer={() => setEncaisser(false)}>
         <FormReglement document={d} reste={reste} onFait={async () => { setEncaisser(false); await recharger(); }} />
       </Modale>
     </>
+  );
+}
+
+/** Imputation d'un acompte ou d'un avoir du client sur la facture (sans mouvement de trésorerie). */
+function FormCredit({ document: d, reste, credits, onFait }: { document: Document; reste: number; credits: CreditClient[]; onFait: () => Promise<void> }) {
+  const { parametres } = useEquipe();
+  const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
+  const [choisi, setChoisi] = useState(credits[0]?.id ?? "");
+  const credit = credits.find((c) => c.id === choisi);
+  const [montant, setMontant] = useState<number | null>(credit ? Math.min(credit.disponible, reste) : null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [chargement, setChargement] = useState(false);
+
+  async function envoyer(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!credit) return setErreur("Choisissez un crédit.");
+    if (!montant || montant <= 0) return setErreur("Montant invalide.");
+    setChargement(true);
+    try {
+      await imputerCredit(supabase, d.id, credit, montant);
+      await onFait();
+    } catch (err) {
+      setErreur((err as Error).message);
+      setChargement(false);
+    }
+  }
+
+  return (
+    <form onSubmit={envoyer} className="flex flex-col gap-4">
+      <p className="text-sm text-muted">Reste à payer : <strong className="montant text-foreground">{m(reste)}</strong>. Aucun mouvement de caisse : l&apos;acompte a déjà été encaissé, l&apos;avoir réduit la dette.</p>
+      {erreur && <Alerte>{erreur}</Alerte>}
+      <Liste libelle="Crédit" value={choisi} onChange={(e) => {
+        setChoisi(e.target.value);
+        const c = credits.find((x) => x.id === e.target.value);
+        if (c) setMontant(Math.min(c.disponible, reste));
+      }}>
+        {credits.map((c) => (
+          <option key={c.id} value={c.id}>{c.type === "acompte" ? "Acompte" : "Avoir"} {c.numero} · disponible {m(c.disponible)}</option>
+        ))}
+      </Liste>
+      <ChampMontant libelle="Montant à imputer" symbole={parametres?.symbole_devise} valeur={montant} onChange={setMontant} requis />
+      <Bouton type="submit" chargement={chargement}>Imputer sur la facture</Bouton>
+    </form>
   );
 }
 

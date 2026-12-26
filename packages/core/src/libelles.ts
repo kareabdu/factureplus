@@ -4,12 +4,14 @@ export const LIBELLES_TYPE_DOCUMENT: Record<TypeDocument, string> = {
   facture: "Facture",
   proforma: "Proforma",
   bl: "Bon de livraison",
+  avoir: "Avoir",
 };
 
 export const LIBELLES_TYPE_DOCUMENT_PLURIEL: Record<TypeDocument, string> = {
   facture: "Factures",
   proforma: "Proformas",
   bl: "Bons de livraison",
+  avoir: "Avoirs",
 };
 
 export const LIBELLES_MOUVEMENT: Record<TypeMouvement, string> = {
@@ -27,6 +29,8 @@ export const LIBELLES_MODE_PAIEMENT: Record<ModePaiement, string> = {
   cheque: "Chèque",
   credit: "Crédit",
   autre: "Autre",
+  avoir: "Avoir",
+  acompte: "Acompte",
 };
 
 export const LIBELLES_STATUT_ACHAT: Record<StatutAchat, string> = {
@@ -50,6 +54,7 @@ export function statutAffiche(d: Pick<Document, "type" | "statut" | "total" | "m
     return { libelle: "Envoyée", ton: "info" };
   }
   if (d.type === "bl") return { libelle: "Émis", ton: "info" };
+  if (d.type === "avoir") return { libelle: "Validé", ton: "info" };
   if (s === "paye") return { libelle: "Payée", ton: "succes" };
   const jour = aujourdhui.toISOString().slice(0, 10);
   if (d.echeance && d.echeance < jour) return { libelle: "En retard", ton: "danger" };

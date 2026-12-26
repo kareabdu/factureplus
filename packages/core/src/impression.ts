@@ -51,7 +51,7 @@ const multiligne = (s: string | null | undefined) => echapper(s).replace(/\n/g, 
 const dateFr = (iso: string | null) =>
   iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
 
-const TITRES: Record<Document["type"], string> = { facture: "Facture", proforma: "Proforma", bl: "Bon de livraison" };
+const TITRES: Record<Document["type"], string> = { facture: "Facture", proforma: "Proforma", bl: "Bon de livraison", avoir: "Avoir" };
 
 export function htmlDocument(args: {
   document: Document;
@@ -75,12 +75,15 @@ export function htmlDocument(args: {
 
   // Montant mis en avant : solde dû (facture), total (proforma), rien (bon de livraison)
   const montantCle = estFacture ? resteAPayer(d) : d.total;
-  const libelleMontantCle = estFacture ? "Solde dû" : "Total";
+  const estAvoir = d.type === "avoir";
+  const libelleMontantCle = estFacture ? "Solde dû" : estAvoir ? "Montant de l'avoir" : "Total";
   // « Montant dû » : échéance, sinon conditions, sinon « Dû à réception » ; proforma : durée de validité de l'offre
-  const conditions = estProforma ? (d.echeance ? `Valable jusqu'au ${dateFr(d.echeance)}` : "Offre valable 30 jours")
+  // Avoir : nature du document (la facture d'origine figure dans les notes)
+  const conditions = estAvoir ? (d.retour_stock === false ? "Remise sur facture" : "Retour de marchandises")
+    : estProforma ? (d.echeance ? `Valable jusqu'au ${dateFr(d.echeance)}` : "Offre valable 30 jours")
     : d.echeance ? `Dû le ${dateFr(d.echeance)}`
     : d.conditions?.trim() ? d.conditions.trim().split("\n")[0].slice(0, 40) : "Dû à réception";
-  const libelleConditions = estProforma ? "Validité" : "Montant dû";
+  const libelleConditions = estProforma ? "Validité" : estAvoir ? "Nature" : "Montant dû";
 
   // --- Blocs communs ----------------------------------------------------------
   const initiale = (p.nom_entreprise.trim()[0] ?? "S").toUpperCase();
@@ -294,7 +297,7 @@ export function htmlDocument(args: {
 
   // Bas du document : signature de l'entreprise sur les factures (comme l'ancienne application),
   // place pour la signature du client sur un bon de livraison
-  const signatureEntreprise = d.type === "facture" && p.signature_url
+  const signatureEntreprise = (d.type === "facture" || estAvoir) && p.signature_url
     ? `<div class="signature"><img src="${echapper(p.signature_url)}" alt="Signature"><div class="trait"></div><div class="legende">Signature</div></div>` : "";
   const zoneClient = estBL ? '<div class="signature-client">Signature du client :</div>'
     : estProforma && d.statut !== "annule" ? '<div class="signature-client">Bon pour accord (date, signature et cachet du client) :</div>' : "";

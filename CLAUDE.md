@@ -128,6 +128,16 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   email)` (identifiants d'origine, ancien utilisateur remplacé partout, abonnement et paiements repris, déclencheurs neutralisés
   par `prive.suppression_compte`, propriétaire inséré en dernier : aucune notification) ; liste `admin_comptes_supprimes`.
   Web : Administration › Comptes supprimés. Toute nouvelle table métier avec `equipe_id` doit être ajoutée à `tables_boutique`.
+- **Avoirs et acomptes clients** (migration `avoirs_acomptes`) : avoir = `documents.type 'avoir'` (préfixe `prefixe_avoir`) créé
+  depuis une facture validée (`creer_avoir`, gérant), brouillon modifiable, taxe de la facture gardée ; validation : retour en
+  stock si `retour_stock` (par `synchroniser_stock_document`, sens −1), total ≤ facture − autres avoirs, imputation d'office sur
+  la facture (règlement mode `avoir`, sans compte) ; reste = crédit du client. Facture avec avoir validé : non annulable.
+  Acompte = `acomptes_clients` (AC-…, `enregistrer_acompte`, vendeur autorisé ; `annuler_acompte` gérant, refusé si imputé),
+  encaissé en trésorerie à la réception ; imputation `imputer_credit` (règlement mode `acompte`, sans compte). Disponible =
+  montant − imputations sur factures non annulées (`credits_client`). Modes `avoir` / `acompte` refusés par `enregistrer_reglement`.
+  Tableau de bord : ventes nettes des avoirs, encaissé = règlements en trésorerie + acomptes. Web : bouton « Créer un avoir »,
+  « Utiliser un crédit », onglet Avoirs, page Ventes › Acomptes ; mobile : fiche document, `document/credit`, fiche client
+  (acomptes, `client/acompte`).
 - **Bons de livraison** : date choisie à la création (`creer_bl(facture, livreur, date)`) et modifiable ensuite, même validés
   (`modifier_date_document`, `dateModifiable` ; vendeur : brouillon seulement) ; le reste d'un BL validé reste figé.
 - **Connexion** : e-mail (code à l'inscription), Google (web et mobile), Apple (iOS natif, `signInWithIdToken`).

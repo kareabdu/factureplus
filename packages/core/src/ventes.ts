@@ -2,16 +2,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { verifier } from "./erreurs";
 import type {
-  Document, EnteteDocument, LigneDocument, ModePaiement, Reglement, StatutDocument, TypeDocument,
+  CreditClient, Document, EnteteDocument, LigneDocument, ModePaiement, Reglement, StatutDocument, TypeDocument,
 } from "./types";
 
 /**
- * Document encore modifiable ? Non : facture annulée, proforma acceptée ou refusée, bon de livraison validé
+ * Document encore modifiable ? Non : facture annulée, proforma acceptée ou refusée, bon de livraison ou avoir validé
  * (même règle que public.enregistrer_document).
  */
 export function documentModifiable(d: Pick<Document, "type" | "statut">): boolean {
   if (d.statut === "brouillon") return true;
-  if (d.type === "bl" || d.statut === "annule") return false;
+  if (d.type === "bl" || d.type === "avoir" || d.statut === "annule") return false;
   return !(d.type === "proforma" && (d.statut === "accepte" || d.statut === "refuse"));
 }
 
@@ -159,4 +159,33 @@ export async function listerArticlesLibres(
 /** Ligne de document reprenant un article saisi librement. */
 export function ligneDepuisArticleLibre(a: ArticleLibre, quantite = 1): LigneDocument {
   return { produit_id: null, designation: a.designation, unite: a.unite, prix_unitaire: a.prix_unitaire, quantite, taxable: a.taxable };
+}
+
+// ---------------------------------------------------------------------------
+// Avoirs et crédits des clients
+// ---------------------------------------------------------------------------
+
+/** Avoir (brouillon) depuis une facture validée : lignes, client et taxe repris ; gérant ou propriétaire. Renvoie son id. */
+export async function creerAvoir(sb: SupabaseClient, factureId: string): Promise<string> {
+  return verifier(await sb.rpc("creer_avoir", { p_facture: factureId }));
+}
+
+/** Avoirs d'une facture (non annulés d'abord). */
+export async function avoirsDeFacture(sb: SupabaseClient, factureId: string): Promise<Document[]> {
+  return (verifier(await sb.from("documents").select("*").eq("source_id", factureId).eq("type", "avoir")
+    .order("created_at", { ascending: false })) ?? []) as Document[];
+}
+
+/** Acomptes et avoirs validés d'un client, avec leur reste disponible (même règle que public.credits_client). */
+export async function creditsClient(sb: SupabaseClient, clientId: string): Promise<CreditClient[]> {
+  const lignes = (verifier(await sb.rpc("credits_client", { p_client: clientId })) ?? []) as CreditClient[];
+  return lignes.map((c) => ({ ...c, montant: Number(c.montant), disponible: Number(c.disponible) }));
+}
+
+/** Impute un acompte ou un avoir du client sur sa facture (sans mouvement de trésorerie). */
+export async function imputerCredit(sb: SupabaseClient, factureId: string, credit: Pick<CreditClient, "type" | "id">, montant: number) {
+  verifier(await sb.rpc("imputer_credit", {
+    p_facture: factureId, p_montant: montant,
+    p_acompte: credit.type === "acompte" ? credit.id : null, p_avoir: credit.type === "avoir" ? credit.id : null,
+  }));
 }

@@ -15,7 +15,7 @@ import { ChampDate, versIso } from '@/components/champ-date';
 import { ChoixEmplacement, useNomEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
-import { Alerte, Badge, Bouton, BoutonIcone, ChargementPlein, Ecran, useReveler, useRevelerAuFocus } from '@/components/ui';
+import { Alerte, Badge, Bouton, BoutonIcone, ChargementPlein, Ecran, Interrupteur, useReveler, useRevelerAuFocus } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
@@ -97,10 +97,10 @@ export default function EditerDocument() {
       setExistant(d);
       setType(d.type);
       setEmplacement(d.emplacement_id ?? null);
-      setEntete({ client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
-        date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [] });
       const charge = { client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
-        date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [] };
+        date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [],
+        ...(d.type === 'avoir' ? { retour_stock: d.retour_stock ?? true } : {}) };
+      setEntete(charge);
       const lignesChargees = l.map((x) => ({
         produit_id: x.produit_id, designation: x.designation, unite: x.unite ?? null, prix_unitaire: x.prix_unitaire,
         quantite: x.quantite, taxable: x.taxable, emplacement_id: x.emplacement_id ?? null, cle: ++compteur,
@@ -114,7 +114,8 @@ export default function EditerDocument() {
   }, [params.id, marquerEnregistre]);
 
   // Un brouillon suit les paramètres actuels ; un document validé garde sa taxe d'origine
-  const taxe: ReglageTaxe = existant && !brouillon
+  // Avoir : taxe de la facture d'origine, même en brouillon
+  const taxe: ReglageTaxe = existant && (!brouillon || existant.type === 'avoir')
     ? { taxe_type: existant.taxe_type, taxe_nom: existant.taxe_nom, taxe_taux: existant.taxe_taux, taxe_incluse: existant.taxe_incluse }
     : { taxe_type: parametres?.taxe_type ?? 'aucune', taxe_nom: parametres?.taxe_nom ?? 'TVA', taxe_taux: parametres?.taxe_taux ?? 0,
         taxe_incluse: parametres?.taxe_incluse ?? false };
@@ -240,7 +241,7 @@ export default function EditerDocument() {
           <View style={styles.entete}>
             <View style={{ flex: 1, gap: 4 }}>
               <ThemedText style={styles.numero} numberOfLines={2}>
-                {existant?.numero ?? `Nouvelle ${libelle.toLowerCase()}`}
+                {existant?.numero ?? (type === 'avoir' ? 'Avoir (brouillon)' : `Nouvelle ${libelle.toLowerCase()}`)}
               </ThemedText>
               {statut ? <Badge libelle={statut.libelle} ton={statut.ton} />
                 : <ThemedText type="small" themeColor="textSecondary">{existant ? 'Brouillon' : parametres?.nom_entreprise}</ThemedText>}
@@ -308,6 +309,11 @@ export default function EditerDocument() {
         </Bloc>
 
         {type === 'facture' && <ChoixEmplacement libelle="Emplacement par défaut" valeur={emplacement} onChange={setEmplacement} />}
+        {type === 'avoir' && (
+          <Interrupteur libelle="Remettre les produits en stock" valeur={entete.retour_stock !== false}
+            onChange={(retour_stock) => setEntete((x) => ({ ...x, retour_stock }))}
+            aide="Retour de marchandises. Désactivez pour une simple remise (geste commercial) sans effet sur le stock." />
+        )}
 
         {/* Échéance (factures) */}
         {type === 'facture' && (

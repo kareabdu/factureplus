@@ -1,5 +1,5 @@
 import {
-  annulerDocument, chargerDocument, htmlDocument, dateModifiable, documentModifiable, convertirProforma, formaterMontant, formaterQuantite,
+  annulerDocument, avoirsDeFacture, chargerDocument, creditsClient, creerAvoir, htmlDocument, dateModifiable, documentModifiable, convertirProforma, formaterMontant, formaterQuantite,
   LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, modifierDateDocument, refuserProforma, resteAPayer, statutAffiche, supprimerReglement,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
@@ -26,7 +26,15 @@ export default function VoirDocument() {
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const m = (v: number) => formaterMontant(v, symbole);
   const [occupe, setOccupe] = useState<string | null>(null);
-  const { donnees, erreur, recharger } = useDonnees(() => chargerDocument(supabase, id), [id]);
+  const { donnees, erreur, recharger } = useDonnees(async () => {
+    const doc = await chargerDocument(supabase, id);
+    const f = doc.document;
+    // Facture : ses avoirs et le crédit disponible du client (acomptes, avoirs)
+    const [avoirs, credits] = f.type === 'facture'
+      ? await Promise.all([avoirsDeFacture(supabase, f.id), f.client_id ? creditsClient(supabase, f.client_id) : Promise.resolve([])])
+      : [[], []];
+    return { ...doc, avoirs, creditDisponible: credits.reduce((s, c) => s + c.disponible, 0) };
+  }, [id]);
   // Aperçu du document tel qu'imprimé (pincer pour zoomer)
   const [apercu, setApercu] = useState(false);
   useFocusEffect(useCallback(() => { void recharger(); }, [recharger]));
@@ -35,7 +43,7 @@ export default function VoirDocument() {
 
   if (erreur && !donnees) return <Ecran enTete><ErreurChargement message={erreur} reessayer={recharger} /></Ecran>;
   if (!donnees || !parametres) return <ChargementPlein />;
-  const { document: d, lignes, reglements } = donnees;
+  const { document: d, lignes, reglements, avoirs, creditDisponible } = donnees;
   const s = statutAffiche(d);
   const reste = resteAPayer(d);
   const libelle = LIBELLES_TYPE_DOCUMENT[d.type];
@@ -52,7 +60,9 @@ export default function VoirDocument() {
   }
 
   const annuler = () => executer('annuler', async () => {
-    const msg = d.type === 'facture' ? 'Le stock des articles sera réintégré. Cette action est définitive.' : 'Cette action est définitive.';
+    const msg = d.type === 'facture' ? 'Le stock des articles sera réintégré. Cette action est définitive.'
+      : d.type === 'avoir' ? 'Son imputation sur la facture est retirée et le stock retourné ressort. Cette action est définitive.'
+      : 'Cette action est définitive.';
     if (!(await confirmer(`Annuler ${d.numero}`, msg, 'Annuler le document', true))) return;
     await annulerDocument(supabase, d.id);
     vibrerSucces();
@@ -102,6 +112,10 @@ export default function VoirDocument() {
           {d.type === 'facture' && d.statut === 'emis' && (
             <Bouton titre={`Encaisser ${m(reste)}`} icone="paiement" onPress={() => router.push({ pathname: '/document/reglement', params: { id: d.id } })} />
           )}
+          {d.type === 'facture' && d.statut === 'emis' && creditDisponible > 0 && (
+            <Bouton titre={`Utiliser un crédit (${m(creditDisponible)})`} variante="secondaire"
+              onPress={() => router.push({ pathname: '/document/credit', params: { id: d.id } })} />
+          )}
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
             <Bouton titre="Partager PDF" icone="partager" variante="secondaire" chargement={occupe === 'pdf'}
               onPress={() => executer('pdf', () => partagerPdf(d.id, parametres))} />
@@ -124,6 +138,13 @@ export default function VoirDocument() {
           {d.type === 'facture' && (d.statut === 'emis' || d.statut === 'paye') && (
             <Bouton titre="Créer le bon de livraison" icone="livraison" variante="secondaire"
               onPress={() => router.push({ pathname: '/document/livraison', params: { id: d.id } })} />
+          )}
+          {d.type === 'facture' && (d.statut === 'emis' || d.statut === 'paye') && peut('annuler') && (
+            <Bouton titre="Créer un avoir" icone="annuler" variante="secondaire" chargement={occupe === 'avoir'}
+              onPress={() => executer('avoir', async () => {
+                const avoirId = await creerAvoir(supabase, d.id);
+                router.push({ pathname: '/document/editer', params: { id: avoirId, type: 'avoir' } });
+              })} />
           )}
         </View>
 
@@ -171,13 +192,32 @@ export default function VoirDocument() {
           </Carte>
         )}
         {d.type === 'facture' && multiEmplacements && <Carte><Info libelle="Emplacement" valeur={nomEmplacement(d.emplacement_id)} /></Carte>}
+        {d.type === 'avoir' && (
+          <Carte>
+            <Info libelle="Nature" valeur={d.retour_stock === false ? 'Remise (sans retour en stock)' : 'Retour de marchandises'} />
+            <ThemedText type="small" themeColor="textSecondary">
+              Imputé d’office sur la facture d’origine ; le reste éventuel est un crédit du client, utilisable sur ses autres factures.
+            </ThemedText>
+          </Carte>
+        )}
+        {avoirs.length > 0 && (
+          <Section titre="Avoirs">
+            {avoirs.map((a) => {
+              const sa = statutAffiche(a);
+              return (
+                <LigneListe key={a.id} icone="document" titre={a.numero ?? 'Brouillon'} droite={m(a.total)} badge={<Badge libelle={sa.libelle} ton={sa.ton} />}
+                  onPress={() => router.push(a.statut === 'brouillon' ? { pathname: '/document/editer', params: { id: a.id, type: 'avoir' } } : `/document/${a.id}`)} />
+              );
+            })}
+          </Section>
+        )}
         {d.source_id && (
-          <LigneListe icone="document" titre={d.type === 'bl' ? 'Facture d’origine' : 'Proforma d’origine'} onPress={() => router.push(`/document/${d.source_id}`)} />
+          <LigneListe icone="document" titre={d.type === 'facture' ? 'Proforma d’origine' : 'Facture d’origine'} onPress={() => router.push(`/document/${d.source_id}`)} />
         )}
         {d.notes && <Carte titre="Notes"><ThemedText type="small">{d.notes}</ThemedText></Carte>}
 
         {d.statut !== 'annule' && d.statut !== 'refuse' && d.statut !== 'accepte' && peut('annuler') && (
-          <Bouton titre={`Annuler ${d.type === 'bl' ? 'le bon' : 'la ' + libelle.toLowerCase()}`} icone="annuler" variante="danger"
+          <Bouton titre={`Annuler ${d.type === 'bl' ? 'le bon' : d.type === 'avoir' ? 'l’avoir' : 'la ' + libelle.toLowerCase()}`} icone="annuler" variante="danger"
             onPress={annuler} chargement={occupe === 'annuler'} />
         )}
       </Ecran>

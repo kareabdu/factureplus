@@ -53,6 +53,12 @@ export default function Vendre() {
   const totaux = totauxPanier(panier, taxe);
   const rendu = mode === 'especes' ? monnaieARendre(totaux.total, recu) : 0;
   const encaisse = montantEncaisse(totaux.total, recu, mode);
+  /** Quantité de chaque produit déjà dans le panier, pour mettre sa tuile en évidence. */
+  const dansPanier = useMemo(() => {
+    const q = new Map<string, number>();
+    for (const l of panier) if (l.produit_id) q.set(l.produit_id, (q.get(l.produit_id) ?? 0) + l.quantite);
+    return q;
+  }, [panier]);
 
   const liste = useMemo(() => {
     const tous = produits.donnees ?? [];
@@ -193,10 +199,20 @@ export default function Vendre() {
       <View style={styles.grille}>
         {liste.map((p) => {
           const q = quantiteDispo(p);
+          const auPanier = dansPanier.get(p.id) ?? 0;
           return (
-            <Pressable key={p.id} onPress={() => ajouter(p)} accessibilityRole="button" accessibilityLabel={`Ajouter ${p.nom}`}
-              style={({ pressed }) => [styles.tuile, { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement, borderColor: theme.border }]}>
-              <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 14 }}>{p.nom}</ThemedText>
+            <Pressable key={p.id} onPress={() => ajouter(p)} accessibilityRole="button"
+              accessibilityLabel={auPanier ? `Ajouter ${p.nom}, ${formaterQuantite(auPanier)} dans le panier` : `Ajouter ${p.nom}`}
+              accessibilityState={{ selected: auPanier > 0 }}
+              style={({ pressed }) => [styles.tuile, auPanier > 0 ? {
+                backgroundColor: theme.primarySoft, borderColor: theme.primary, borderWidth: 2, opacity: pressed ? 0.8 : 1,
+              } : { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement, borderColor: theme.border }]}>
+              {auPanier > 0 && (
+                <View style={[styles.pastillePanier, { backgroundColor: theme.primary }]}>
+                  <ThemedText type="smallBold" style={{ color: theme.onPrimary, fontSize: 13 }}>×{formaterQuantite(auPanier)}</ThemedText>
+                </View>
+              )}
+              <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 14, paddingRight: auPanier > 0 ? 36 : 0 }}>{p.nom}</ThemedText>
               <ThemedText type="smallBold" style={{ color: theme.primary }}>{m(p.prix_vente)}</ThemedText>
               <ThemedText type="small" style={{ color: q <= 0 ? theme.danger : theme.textSecondary }}>
                 Stock : {formaterQuantite(q)} {p.unite}
@@ -290,6 +306,7 @@ function LigneTotal({ libelle, valeur, fort = false }: { libelle: string; valeur
 const styles = StyleSheet.create({
   grille: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   tuile: { flexBasis: '47%', flexGrow: 1, gap: 2, padding: Spacing.two + Spacing.one, borderRadius: Rayons.grand, borderWidth: StyleSheet.hairlineWidth },
+  pastillePanier: { position: 'absolute', top: Spacing.two, right: Spacing.two, minWidth: 28, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, alignItems: 'center' },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two + Spacing.one, borderRadius: Rayons.moyen, borderWidth: StyleSheet.hairlineWidth },
   quantite: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },

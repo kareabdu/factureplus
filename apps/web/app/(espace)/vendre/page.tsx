@@ -48,6 +48,12 @@ export default function Vendre() {
 
   const taxe = parametres ?? { taxe_type: "aucune" as const, taxe_nom: "", taxe_taux: 0, taxe_incluse: false };
   const totaux = totauxPanier(panier, taxe);
+  /** Quantité de chaque produit déjà dans le panier, pour mettre sa carte en évidence. */
+  const dansPanier = useMemo(() => {
+    const q = new Map<string, number>();
+    for (const l of panier) if (l.produit_id) q.set(l.produit_id, (q.get(l.produit_id) ?? 0) + l.quantite);
+    return q;
+  }, [panier]);
   const rendu = mode === "especes" ? monnaieARendre(totaux.total, recu) : 0;
   const encaisse = montantEncaisse(totaux.total, recu, mode);
 
@@ -164,9 +170,17 @@ export default function Vendre() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {liste.slice(0, 120).map((p) => {
                 const q = quantiteDispo(p);
+                const auPanier = dansPanier.get(p.id) ?? 0;
                 return (
-                  <button key={p.id} type="button" onClick={() => ajouter(p)}
-                    className="flex flex-col rounded-2xl border border-border bg-surface p-3 text-left shadow-carte transition-colors hover:border-primary/50 active:scale-[0.98]">
+                  <button key={p.id} type="button" onClick={() => ajouter(p)} aria-pressed={auPanier > 0}
+                    aria-label={auPanier ? `Ajouter ${p.nom}, ${formaterQuantite(auPanier)} dans le panier` : `Ajouter ${p.nom}`}
+                    className={`relative flex flex-col rounded-2xl border p-3 text-left shadow-carte transition-colors active:scale-[0.98] ${auPanier > 0
+                      ? "border-primary bg-primary-soft ring-1 ring-primary" : "border-border bg-surface hover:border-primary/50"}`}>
+                    {auPanier > 0 && (
+                      <span className="chiffre absolute right-2 top-2 z-10 min-w-7 rounded-full bg-primary px-2 py-0.5 text-center text-xs font-semibold text-on-primary shadow-carte">
+                        ×{formaterQuantite(auPanier)}
+                      </span>
+                    )}
                     {p.image_url
                       ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.image_url} alt="" className="mb-2 aspect-[4/3] w-full rounded-xl object-cover" />
                       : <span className="mb-2 flex aspect-[4/3] w-full items-center justify-center rounded-xl bg-surface-retrait text-muted"><Icone nom="produits" taille={28} /></span>}

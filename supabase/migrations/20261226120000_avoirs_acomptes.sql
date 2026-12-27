@@ -448,7 +448,8 @@ create or replace function public.mouvements_tresorerie(
   document_id uuid, achat_id uuid, depense_id uuid, operation_id uuid
 ) language plpgsql stable security definer set search_path = '' as $$
 begin
-  perform prive.verifier_membre(p_equipe);
+  -- Réservé aux gestionnaires (comme depuis la migration equipe)
+  perform prive.verifier_gestionnaire(p_equipe);
   return query
   select * from (
     select r.date, r.created_at, r.compte_id, r.montant, 'encaissement'::text,

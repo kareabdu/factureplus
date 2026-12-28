@@ -4,6 +4,7 @@ import { traduireErreur } from "./erreurs";
 import { fusionnerLignesProduit } from "./fusion-lignes";
 import { LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, resteAPayer } from "./libelles";
 import { formaterMontant, formaterQuantite } from "./montants";
+import { libelleRemise, remiseDuDocument } from "./taxe";
 import type { Document, LigneDocument, ModeleDocument, Parametres, Reglement } from "./types";
 
 /**
@@ -285,6 +286,7 @@ export function htmlDocument(args: {
   const totaux = estBL ? "" : `
     <table class="totaux">
       <tr><td>Sous-total</td><td class="n">${m(d.sous_total)}</td></tr>
+      ${d.montant_remise ? `<tr><td>${echapper(libelleRemise(remiseDuDocument(d)))}</td><td class="n">- ${m(d.montant_remise)}</td></tr>` : ""}
       ${avecTaxe ? `<tr><td>${echapper(d.taxe_nom)} ${String(d.taxe_taux).replace(".", ",")} %${d.taxe_incluse ? " (incluse)" : ""}</td><td class="n">${m(d.montant_taxe)}</td></tr>` : ""}
       <tr class="fort"><td>Total</td><td class="n">${m(d.total)}</td></tr>
       ${estFacture && d.montant_paye > 0 ? `<tr><td>Déjà payé</td><td class="n">${m(d.montant_paye)}</td></tr>` : ""}
@@ -558,9 +560,11 @@ export function htmlTicket(t: DonneesTicket & { largeur?: LargeurTicket }): stri
   const ligne = (g: string, dr: string, cls = "") => `<div class="l ${cls}"><span>${g}</span><span>${dr}</span></div>`;
   const articles = lignes.map((l) => `<div class="art"><div>${echapper(l.designation)}</div>${ligne(
     `${formaterQuantite(l.quantite)} × ${m(l.prix_unitaire)}`, m(l.total ?? Math.round(l.prix_unitaire * l.quantite)))}</div>`).join("");
-  const taxe = d.montant_taxe ? [
+  // Sous-total affiché dès qu'une remise ou une taxe s'y ajoute
+  const taxe = d.montant_taxe || d.montant_remise ? [
     ligne("Sous-total", m(d.sous_total)),
-    ligne(`${echapper(d.taxe_nom || "Taxe")} ${Number(d.taxe_taux)} %${d.taxe_incluse ? " (incl.)" : ""}`, m(d.montant_taxe)),
+    d.montant_remise ? ligne(echapper(libelleRemise(remiseDuDocument(d))), `- ${m(d.montant_remise)}`) : "",
+    d.montant_taxe ? ligne(`${echapper(d.taxe_nom || "Taxe")} ${Number(d.taxe_taux)} %${d.taxe_incluse ? " (incl.)" : ""}`, m(d.montant_taxe)) : "",
   ].join("") : "";
   const paiements = reglements.map((r) => ligne(echapper(LIBELLES_MODE_PAIEMENT[r.mode]), m(r.montant))).join("");
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
@@ -632,7 +636,8 @@ export function texteTicket(t: DonneesTicket): string {
       ligne(`  ${formaterQuantite(l.quantite).replace(/ /g, " ")} x ${m(l.prix_unitaire)}`, m(l.total ?? Math.round(l.prix_unitaire * l.quantite))),
     ]),
     trait,
-    !!d.montant_taxe && ligne("Sous-total", m(d.sous_total)),
+    !!(d.montant_taxe || d.montant_remise) && ligne("Sous-total", m(d.sous_total)),
+    !!d.montant_remise && ligne(libelleRemise(remiseDuDocument(d)), `-${m(d.montant_remise)}`),
     !!d.montant_taxe && ligne(`${d.taxe_nom || "Taxe"} ${Number(d.taxe_taux)} %`, m(d.montant_taxe)),
     ligne(`TOTAL ${p.symbole_devise}`, m(d.total)),
     ...reglements.map((r) => ligne(LIBELLES_MODE_PAIEMENT[r.mode], m(r.montant))),

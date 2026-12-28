@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { traduireErreur } from "../src/erreurs.ts";
 
 import { formaterMontant, formaterQuantite, lireMontant, lireQuantite } from "../src/montants.ts";
-import { calculerTotaux } from "../src/taxe.ts";
+import { calculerTotaux, libelleRemise, lireTaux } from "../src/taxe.ts";
 import { formaterNumero } from "../src/numeros.ts";
 import { numeroWhatsApp } from "../src/whatsapp.ts";
 import { barresDePeriode, joursDePeriode, libellePeriode, periodePersonnalisee, periodePredefinie } from "../src/periodes.ts";
@@ -36,11 +36,38 @@ const taxe = (t: object) => ({ taxe_type: "total" as const, taxe_nom: "TVA", tax
 
 test("taxe", () => {
   assert.deepEqual(calculerTotaux(lignes, taxe({ taxe_type: "aucune" })),
-    { sous_total: 39000, base_taxable: 32000, montant_taxe: 0, total: 39000 });
+    { sous_total: 39000, montant_remise: 0, base_taxable: 32000, montant_taxe: 0, total: 39000 });
   assert.equal(calculerTotaux(lignes, taxe({})).total, 44760);
   assert.deepEqual(calculerTotaux(lignes, taxe({ taxe_incluse: true })),
-    { sous_total: 39000, base_taxable: 32000, montant_taxe: 4881, total: 39000 });
+    { sous_total: 39000, montant_remise: 0, base_taxable: 32000, montant_taxe: 4881, total: 39000 });
   assert.equal(calculerTotaux(lignes, taxe({ taxe_type: "deduction", taxe_taux: 5 })).total, 37400);
+});
+
+// Mêmes cas que supabase/tests/remise.test.mjs : remise avant la taxe, base taxable au prorata.
+test("remise", () => {
+  const riz = (q: number) => ({ prix_unitaire: 10000, quantite: q });
+  const aucune = taxe({ taxe_type: "aucune" });
+  const pct = (v: number) => ({ remise_type: "pourcentage" as const, remise_valeur: v });
+  const mt = (v: number) => ({ remise_type: "montant" as const, remise_valeur: v });
+  assert.equal(calculerTotaux([riz(3)], aucune, pct(10)).total, 27000);
+  assert.equal(calculerTotaux([riz(3)], aucune, mt(2500)).total, 27500);
+  assert.equal(calculerTotaux([{ prix_unitaire: 999, quantite: 1 }], aucune, pct(12.5)).montant_remise, 125);
+  assert.equal(calculerTotaux([riz(2)], aucune, pct(100)).total, 0);
+  assert.equal(calculerTotaux([riz(1)], aucune, mt(20000)).montant_remise, 10000);
+  assert.deepEqual(calculerTotaux([riz(3), { prix_unitaire: 10000, quantite: 1, taxable: false }], taxe({}), pct(10)),
+    { sous_total: 40000, montant_remise: 4000, base_taxable: 27000, montant_taxe: 4860, total: 40860 });
+  assert.deepEqual(calculerTotaux([riz(3)], taxe({ taxe_incluse: true }), mt(5900)),
+    { sous_total: 30000, montant_remise: 5900, base_taxable: 24100, montant_taxe: 3676, total: 24100 });
+  assert.equal(calculerTotaux([riz(2)], taxe({ taxe_type: "deduction", taxe_taux: 5 }), pct(20)).total, 15200);
+  // Avoir : remise de la facture en pourcentage équivalent (1 000 sur 30 000)
+  assert.equal(calculerTotaux([riz(3)], aucune, pct((1000 * 100) / 30000)).total, 29000);
+  assert.equal(calculerTotaux([riz(1)], aucune, pct((1000 * 100) / 30000)).total, 9667);
+  assert.equal(lireTaux("12,5"), 12.5);
+  assert.equal(lireTaux("10 %"), 10);
+  assert.equal(lireTaux("101"), null);
+  assert.equal(lireTaux("1,234"), null);
+  assert.equal(libelleRemise(pct(12.5)), "Remise 12,5 %");
+  assert.equal(libelleRemise(pct((1000 * 100) / 30000)), "Remise 3,33 %");
 });
 
 test("numéros", () => {

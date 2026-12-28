@@ -1,8 +1,8 @@
 import {
-  ajouterAuPanier, changerQuantite, formaterMontant, formaterQuantite, libelleModeCaisse, ligneDepuisProduitCaisse, listerProduits,
+  ajouterAuPanier, changerQuantite, formaterMontant, formaterQuantite, libelleModeCaisse, libelleRemise, ligneDepuisProduitCaisse, listerProduits,
   monnaieARendre, montantEncaisse, montantsRapides, MODES_CAISSE, nomEmplacement, produitParCodeBarres, stocksDeLEmplacement,
-  totauxPanier, vendreAuComptoir, type LargeurTicket, type LignePanier, type ModePaiement, type Produit,
-  type ResultatVenteComptoir,
+  SANS_REMISE, totauxPanier, vendreAuComptoir, type LargeurTicket, type LignePanier, type ModePaiement, type Produit,
+  type Remise, type ResultatVenteComptoir,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { router } from 'expo-router';
@@ -11,10 +11,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
+import { ChampRemise } from '@/components/remise';
 import { ThemedText } from '@/components/themed-text';
 import { ChoixCompte } from '@/components/tresorerie';
 import {
-  Alerte, Bouton, Carte, Champ, ChampMontant, Ecran, LigneListe, Pastilles, Recherche, Section, Vide,
+  Alerte, Bouton, Carte, Champ, ChampMontant, Ecran, Lien, LigneListe, Pastilles, Recherche, Section, Vide,
 } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -48,9 +49,13 @@ export default function Vendre() {
   const [occupe, setOccupe] = useState<string | null>(null);
   const [vente, setVente] = useState<(ResultatVenteComptoir & { recu: number | null }) | null>(null);
   const [largeur, setLargeur] = useState<LargeurTicket>(lireLargeurTicket);
+  // Remise facultative sur la vente : champ affiché à la demande
+  const [remise, setRemise] = useState<Remise>(SANS_REMISE);
+  const [avecRemise, setAvecRemise] = useState(false);
 
   const taxe = parametres ?? { taxe_type: 'aucune' as const, taxe_nom: '', taxe_taux: 0, taxe_incluse: false };
-  const totaux = totauxPanier(panier, taxe);
+  const totaux = totauxPanier(panier, taxe, remise);
+  const remiseTropGrande = remise.remise_type === 'montant' && remise.remise_valeur > totaux.sous_total;
   const rendu = mode === 'especes' ? monnaieARendre(totaux.total, recu) : 0;
   const encaisse = montantEncaisse(totaux.total, recu, mode);
   /** Quantité de chaque produit déjà dans le panier, pour mettre sa tuile en évidence. */
@@ -116,6 +121,8 @@ export default function Vendre() {
     setCleRecu((k) => k + 1);
     setClient('');
     setMode('especes');
+    setRemise(SANS_REMISE);
+    setAvecRemise(false);
     setErreur(null);
     setRecherche('');
     setVente(null);
@@ -123,6 +130,10 @@ export default function Vendre() {
 
   async function encaisser() {
     if (!panier.length) return;
+    if (remiseTropGrande) {
+      setErreur('La remise dépasse le montant des articles.');
+      return;
+    }
     if (mode === 'especes' && recu !== null && recu < totaux.total) {
       setErreur(`Montant reçu inférieur au total : il manque ${m(totaux.total - recu)}. Choisissez « Crédit » pour une vente à régler plus tard.`);
       return;
@@ -132,7 +143,7 @@ export default function Vendre() {
     try {
       const r = await vendreAuComptoir(supabase, {
         equipeId, panier, mode, recu: mode === 'especes' ? recu : null, compteId: compte,
-        emplacementId: multiEmplacements ? emplacement : null, clientNom: client,
+        emplacementId: multiEmplacements ? emplacement : null, clientNom: client, remise,
       });
       setVente({ ...r, recu: mode === 'especes' ? recu : null });
       void noterSucces();
@@ -245,12 +256,21 @@ export default function Vendre() {
 
       {panier.length > 0 && (
         <>
+          {avecRemise ? (
+            <ChampRemise valeur={remise} symbole={symbole} maximum={totaux.sous_total}
+              onChange={(r) => { setRemise(r); setErreur(null); }} />
+          ) : (
+            <Lien titre="Ajouter une remise" onPress={() => { setAvecRemise(true); setRemise({ remise_type: 'pourcentage', remise_valeur: 0 }); }} />
+          )}
           <Carte>
+            {(totaux.montant_taxe !== 0 || totaux.montant_remise !== 0) && (
+              <LigneTotal libelle="Sous-total" valeur={m(totaux.sous_total)} />
+            )}
+            {totaux.montant_remise !== 0 && (
+              <LigneTotal libelle={libelleRemise(remise)} valeur={`- ${m(totaux.montant_remise)}`} />
+            )}
             {totaux.montant_taxe !== 0 && (
-              <>
-                <LigneTotal libelle="Sous-total" valeur={m(totaux.sous_total)} />
-                <LigneTotal libelle={`${parametres?.taxe_nom || 'Taxe'} ${Number(parametres?.taxe_taux)} %`} valeur={m(totaux.montant_taxe)} />
-              </>
+              <LigneTotal libelle={`${parametres?.taxe_nom || 'Taxe'} ${Number(parametres?.taxe_taux)} %`} valeur={m(totaux.montant_taxe)} />
             )}
             <LigneTotal libelle="Total" valeur={m(totaux.total)} fort />
           </Carte>

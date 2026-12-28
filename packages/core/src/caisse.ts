@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { verifier } from "./erreurs";
 import { LIBELLES_MODE_PAIEMENT } from "./libelles";
-import { calculerTotaux, type ReglageTaxe, type Totaux } from "./taxe";
+import { calculerTotaux, type ReglageTaxe, type Remise, type Totaux } from "./taxe";
 import type { LignePanier } from "./regles-caisse";
 import type { ModePaiement } from "./types";
 
@@ -13,9 +13,9 @@ import type { ModePaiement } from "./types";
 
 export const libelleModeCaisse = (m: ModePaiement) => LIBELLES_MODE_PAIEMENT[m];
 
-/** Totaux du panier, avec la même règle de taxe que la base (la base fait foi). */
-export function totauxPanier(panier: LignePanier[], taxe: ReglageTaxe): Totaux & { articles: number } {
-  return { ...calculerTotaux(panier, taxe), articles: Math.round(panier.reduce((s, l) => s + l.quantite, 0) * 1000) / 1000 };
+/** Totaux du panier (remise facultative comprise), avec la même règle que la base (la base fait foi). */
+export function totauxPanier(panier: LignePanier[], taxe: ReglageTaxe, remise?: Remise | null): Totaux & { articles: number } {
+  return { ...calculerTotaux(panier, taxe, remise), articles: Math.round(panier.reduce((s, l) => s + l.quantite, 0) * 1000) / 1000 };
 }
 
 export interface SaisieVenteComptoir {
@@ -28,6 +28,8 @@ export interface SaisieVenteComptoir {
   emplacementId?: string | null;
   clientId?: string | null;
   clientNom?: string | null;
+  /** Remise sur la vente (facultative) */
+  remise?: Remise | null;
 }
 
 export interface ResultatVenteComptoir {
@@ -50,6 +52,9 @@ export async function vendreAuComptoir(sb: SupabaseClient, s: SaisieVenteComptoi
     p_emplacement: s.emplacementId ?? null,
     p_client_id: s.clientId ?? null,
     p_client_nom: s.clientNom?.trim() || null,
+    // Sans remise : paramètres omis (base pas encore à jour ou ancienne fonction : même résultat)
+    ...(s.remise && s.remise.remise_type !== "aucune" && s.remise.remise_valeur > 0
+      ? { p_remise_type: s.remise.remise_type, p_remise_valeur: s.remise.remise_valeur } : {}),
   })) as { id: string; numero: string; total: number | string; encaisse: number | string };
   return { id: r.id, numero: r.numero, total: Number(r.total), encaisse: Number(r.encaisse) };
 }

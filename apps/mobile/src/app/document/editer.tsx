@@ -1,6 +1,6 @@
 import {
   calculerTotaux, chargerClient, choisirEmplacementDocument, CLIENT_DE_PASSAGE, chargerDocument, enregistrerDocument, envoyerImageProduit, formaterMontant, formaterQuantite, LIBELLES_TYPE_DOCUMENT,
-  documentExemple, htmlDocument, statutAffiche, supprimerBrouillon, totalLigne, validerDocument,
+  documentExemple, htmlDocument, libelleRemise, remiseDuDocument, statutAffiche, supprimerBrouillon, totalLigne, validerDocument,
   type Document, type EnteteDocument, type ReglageTaxe, type TypeDocument,
 } from '@factureplus/core';
 import { libelleEnregistrementAuto, useEnregistrementAuto } from '@factureplus/core/react';
@@ -14,6 +14,7 @@ import { ApercuHtml } from '@/components/apercu-html';
 import { ChampDate, versIso } from '@/components/champ-date';
 import { ChoixEmplacement, useNomEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
+import { ChampRemise } from '@/components/remise';
 import { ThemedText } from '@/components/themed-text';
 import { Alerte, Badge, Bouton, BoutonIcone, ChargementPlein, Ecran, Interrupteur, useReveler, useRevelerAuFocus } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
@@ -56,7 +57,8 @@ export default function EditerDocument() {
   const [existant, setExistant] = useState<Document | null>(null);
   const [entete, setEntete] = useState<EnteteDocument>(() => {
     const date = aujourdhui();
-    return { client_nom: '', date, echeance: (params.type ?? 'facture') === 'facture' ? dansJours(date, 7) : null };
+    return { client_nom: '', date, echeance: (params.type ?? 'facture') === 'facture' ? dansJours(date, 7) : null,
+      remise_type: 'aucune', remise_valeur: 0 };
   });
   const [lignes, setLignes] = useState<Ligne[]>([]);
   const [pret, setPret] = useState(!params.id);
@@ -66,10 +68,13 @@ export default function EditerDocument() {
   const idRef = useRef<string | null>(params.id ?? null);
 
   const brouillon = !existant || existant.statut === 'brouillon';
+  // Remise en montant supérieure aux articles : pas d'enregistrement (refusé par la base)
+  const remiseTropGrande = entete.remise_type === 'montant'
+    && Number(entete.remise_valeur) > lignes.reduce((s, l) => s + totalLigne(l), 0);
 
   // Brouillon enregistré automatiquement après chaque modification (dès qu'il a un article valide)
   const auto = useEnregistrementAuto({
-    actif: pret && brouillon && !action && lignes.length > 0 && lignes.every((l) => l.designation.trim() && l.quantite > 0),
+    actif: pret && brouillon && !action && !remiseTropGrande && lignes.length > 0 && lignes.every((l) => l.designation.trim() && l.quantite > 0),
     signature: signatureDocument(entete, lignes),
     enregistrer: async () => {
       const nouvelId = await enregistrerDocument(supabase, equipeId, type, idRef.current, entete, lignes);
@@ -99,7 +104,8 @@ export default function EditerDocument() {
       setEmplacement(d.emplacement_id ?? null);
       const charge = { client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
         date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [],
-        ...(d.type === 'avoir' ? { retour_stock: d.retour_stock ?? true } : {}) };
+        ...(d.type === 'avoir' ? { retour_stock: d.retour_stock ?? true } : {}),
+        ...(d.type !== 'bl' ? remiseDuDocument(d) : {}) };
       setEntete(charge);
       const lignesChargees = l.map((x) => ({
         produit_id: x.produit_id, designation: x.designation, unite: x.unite ?? null, prix_unitaire: x.prix_unitaire,
@@ -119,7 +125,9 @@ export default function EditerDocument() {
     ? { taxe_type: existant.taxe_type, taxe_nom: existant.taxe_nom, taxe_taux: existant.taxe_taux, taxe_incluse: existant.taxe_incluse }
     : { taxe_type: parametres?.taxe_type ?? 'aucune', taxe_nom: parametres?.taxe_nom ?? 'TVA', taxe_taux: parametres?.taxe_taux ?? 0,
         taxe_incluse: parametres?.taxe_incluse ?? false };
-  const totaux = calculerTotaux(lignes, taxe);
+  // Remise facultative (factures et proformas) ; un avoir garde celle de sa facture, au prorata des articles rendus
+  const remise = remiseDuDocument(entete);
+  const totaux = calculerTotaux(lignes, taxe, remise);
   const dejaPaye = existant?.montant_paye ?? 0;
   const libelle = LIBELLES_TYPE_DOCUMENT[type];
 
@@ -136,10 +144,11 @@ export default function EditerDocument() {
       notes: entete.notes ?? null, images_notes: entete.images_notes ?? [],
       taxe_type: taxe.taxe_type, taxe_nom: taxe.taxe_nom, taxe_taux: taxe.taxe_taux, taxe_incluse: taxe.taxe_incluse,
       sous_total: totaux.sous_total, base_taxable: totaux.base_taxable, montant_taxe: totaux.montant_taxe, total: totaux.total,
+      ...remise, montant_remise: totaux.montant_remise,
       montant_paye: dejaPaye,
     };
     return htmlDocument({ document, lignes: lignes.map((l) => ({ ...l, total: totalLigne(l) })), parametres });
-  }, [apercu, parametres, existant, type, entete, taxe, totaux, dejaPaye, lignes]);
+  }, [apercu, parametres, existant, type, entete, taxe, remise, totaux, dejaPaye, lignes]);
 
   async function article(ligne?: Ligne) {
     const r = await editerArticle(ligne ?? null, type === 'facture', emplacement);
@@ -159,6 +168,7 @@ export default function EditerDocument() {
 
   async function enregistrer(mode: 'brouillon' | 'valider' | 'enregistrer') {
     if (mode !== 'brouillon' && !lignes.length) return setErreur('Ajoutez au moins un article.');
+    if (remiseTropGrande) return setErreur('La remise dépasse le montant des articles.');
     // Facture sans client : « Client de passage » (même règle que valider_document)
     const sansClient = !entete.client_nom?.trim();
     if (mode !== 'brouillon' && sansClient && type !== 'facture') return setErreur('Indiquez le client.');
@@ -288,10 +298,17 @@ export default function EditerDocument() {
           </View>
         </Bloc>
 
+        {/* Remise facultative sur la vente */}
+        {(type === 'facture' || type === 'proforma') && (
+          <ChampRemise valeur={remise} symbole={symbole} maximum={totaux.sous_total}
+            onChange={(r) => setEntete((e) => ({ ...e, ...r }))} />
+        )}
+
         {/* Totaux */}
         <Bloc>
           <View style={styles.totaux}>
             <LigneTotal libelle="Sous-total" valeur={m(totaux.sous_total)} fort />
+            {totaux.montant_remise > 0 && <LigneTotal libelle={libelleRemise(remise)} valeur={`- ${m(totaux.montant_remise)}`} discret />}
             {/* Ligne de taxe toujours visible ; sur un brouillon, un appui ouvre le réglage de la taxe */}
             <LigneTotal
               libelle={taxe.taxe_type === 'aucune' || !(Number(taxe.taxe_taux) > 0)

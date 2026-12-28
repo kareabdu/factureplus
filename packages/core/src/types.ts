@@ -1,4 +1,4 @@
-import type { TypeTaxe } from "./taxe";
+import type { TypeRemise, TypeTaxe } from "./taxe";
 
 /** Types des lignes de la base (voir supabase/migrations). Montants : entiers ; quantités : décimaux. */
 
@@ -220,6 +220,12 @@ export interface Document {
   taxe_taux: number;
   taxe_incluse: boolean;
   sous_total: number;
+  /** Remise facultative sur l'ensemble du document, avant la taxe (bon de livraison : jamais) */
+  remise_type?: TypeRemise;
+  /** Taux (0 à 100) ou montant de la remise */
+  remise_valeur?: number;
+  /** Remise calculée par la base, en devise */
+  montant_remise?: number;
   base_taxable: number;
   montant_taxe: number;
   total: number;
@@ -266,6 +272,9 @@ export interface EnteteDocument {
   images_notes?: string[];
   /** Avoir : produits remis en stock à la validation */
   retour_stock?: boolean;
+  /** Remise sur le document (absente : inchangée ; ignorée pour un avoir, qui garde celle de sa facture) */
+  remise_type?: TypeRemise;
+  remise_valeur?: number;
 }
 
 export interface Reglement {

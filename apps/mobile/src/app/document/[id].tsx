@@ -1,6 +1,6 @@
 import {
   annulerDocument, avoirsDeFacture, chargerDocument, creditsClient, creerAvoir, htmlDocument, dateModifiable, documentModifiable, convertirProforma, formaterMontant, formaterQuantite,
-  LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, modifierDateDocument, refuserProforma, resteAPayer, statutAffiche, supprimerReglement,
+  LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, libelleRemise, modifierDateDocument, refuserProforma, remiseDuDocument, resteAPayer, statutAffiche, supprimerReglement,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -157,10 +157,11 @@ export default function VoirDocument() {
           ))}
         </Section>
 
-        {d.type !== 'bl' && d.montant_taxe !== 0 && (
+        {d.type !== 'bl' && (d.montant_taxe !== 0 || !!d.montant_remise) && (
           <Carte>
             <Info libelle="Sous-total" valeur={m(d.sous_total)} />
-            <Info libelle={`${d.taxe_nom} ${d.taxe_taux} %${d.taxe_incluse ? ' (incluse)' : ''}`} valeur={m(d.montant_taxe)} />
+            {!!d.montant_remise && <Info libelle={libelleRemise(remiseDuDocument(d))} valeur={`- ${m(d.montant_remise)}`} />}
+            {d.montant_taxe !== 0 && <Info libelle={`${d.taxe_nom} ${d.taxe_taux} %${d.taxe_incluse ? ' (incluse)' : ''}`} valeur={m(d.montant_taxe)} />}
             <Info libelle="Total" valeur={m(d.total)} fort />
           </Carte>
         )}

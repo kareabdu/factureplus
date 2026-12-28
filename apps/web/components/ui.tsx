@@ -71,7 +71,7 @@ export function LienBouton({ variante = "primaire", icone, className = "", child
   );
 }
 
-const styleChamp =
+export const styleChamp =
   "h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground outline-none transition placeholder:text-muted/70 focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:bg-surface-retrait disabled:text-muted";
 
 function Etiquette({ libelle, requis, aide, className = "", children }: {

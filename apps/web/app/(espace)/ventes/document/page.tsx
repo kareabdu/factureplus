@@ -3,7 +3,7 @@
 import {
   annulerDocument, calculerTotaux, choisirEmplacementDocument, chargerDocument, dateModifiable, documentModifiable, modifierDateDocument, envoyerImageProduit, convertirProforma, creerBonLivraison, enregistrerDocument, enregistrerReglement,
   formaterMontant, formaterQuantite, LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, CLIENT_DE_PASSAGE, ligneDepuisArticleLibre, ligneDepuisProduit, lireMontant, lireQuantite,
-  refuserProforma, resteAPayer, statutAffiche, supprimerBrouillon, supprimerReglement, totalLigne, validerDocument,
+  libelleRemise, refuserProforma, remiseDuDocument, resteAPayer, statutAffiche, supprimerBrouillon, supprimerReglement, totalLigne, validerDocument,
   type Document, type EnteteDocument, type LigneDocument, type ModePaiement, type Reglement, type TypeDocument, avoirsDeFacture, creditsClient, creerAvoir, imputerCredit, type CreditClient,
 } from "@factureplus/core";
 import Link from "next/link";
@@ -13,6 +13,7 @@ import { Suspense, useRef, useState, type FormEvent } from "react";
 
 import { ChoixProduit, ChoixTiers } from "@/components/choix";
 import { ChoixEmplacement, useNomEmplacement } from "@/components/emplacements";
+import { ChampRemise } from "@/components/remise";
 import { ChoixCompte } from "@/components/tresorerie";
 import { Icone } from "@/components/icones";
 import { Alerte, Badge, Bouton, Carte, Case, Champ, ChampMontant, Chargement, EnTetePage, Info, LienBouton, Liste, Modale, Tableau, Zone } from "@/components/ui";
@@ -65,7 +66,8 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
     client_id: d.client_id, client_nom: d.client_nom, client_telephone: d.client_telephone, client_adresse: d.client_adresse,
     date: d.date, echeance: d.echeance, conditions: d.conditions, notes: d.notes, images_notes: d.images_notes ?? [],
     ...(d.type === "avoir" ? { retour_stock: d.retour_stock ?? true } : {}),
-  } : { client_nom: "", date: new Date().toISOString().slice(0, 10) });
+    ...(d.type !== "bl" ? remiseDuDocument(d) : {}),
+  } : { client_nom: "", date: new Date().toISOString().slice(0, 10), remise_type: "aucune", remise_valeur: 0 });
   const [lignes, setLignes] = useState<Ligne[]>(() => lignesInitiales.map((l) => ({ ...l, cle: ++compteur })));
   const [erreur, setErreur] = useState<string | null>(null);
   const [action, setAction] = useState<string | null>(null);
@@ -74,15 +76,19 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
   const [idBrouillon, setIdBrouillon] = useState<string | null>(d?.id ?? null);
   const idRef = useRef<string | null>(d?.id ?? null);
   // Un brouillon suit les paramètres actuels ; un document validé (et un avoir, même brouillon) garde sa taxe d'origine
-  const totaux = calculerTotaux(lignes, d && (!brouillon || d.type === "avoir")
+  const reglageTaxe = d && (!brouillon || d.type === "avoir")
     ? { taxe_type: d.taxe_type, taxe_nom: d.taxe_nom, taxe_taux: d.taxe_taux, taxe_incluse: d.taxe_incluse }
-    : { taxe_type: parametres?.taxe_type ?? "aucune", taxe_nom: parametres?.taxe_nom ?? "TVA", taxe_taux: parametres?.taxe_taux ?? 0, taxe_incluse: parametres?.taxe_incluse ?? false });
+    : { taxe_type: parametres?.taxe_type ?? "aucune", taxe_nom: parametres?.taxe_nom ?? "TVA", taxe_taux: parametres?.taxe_taux ?? 0, taxe_incluse: parametres?.taxe_incluse ?? false };
+  // Remise facultative (factures et proformas) ; un avoir garde celle de sa facture, au prorata des articles rendus
+  const remise = remiseDuDocument(entete);
+  const totaux = calculerTotaux(lignes, reglageTaxe, remise);
+  const remiseTropGrande = remise.remise_type === "montant" && remise.remise_valeur > totaux.sous_total;
   const maj = (cle: number, c: Partial<Ligne>) => setLignes((ls) => ls.map((l) => (l.cle === cle ? { ...l, ...c } : l)));
   const libelle = LIBELLES_TYPE_DOCUMENT[type];
 
   // Brouillon enregistré automatiquement après chaque modification (dès qu'il a une ligne valide)
   const auto = useEnregistrementAuto({
-    actif: brouillon && !action && lignes.length > 0 && lignes.every((l) => l.designation.trim() && l.quantite > 0),
+    actif: brouillon && !action && !remiseTropGrande && lignes.length > 0 && lignes.every((l) => l.designation.trim() && l.quantite > 0),
     signature: signatureDocument(entete, lignes),
     enregistrer: async () => {
       const id = await enregistrerDocument(supabase, equipeId, type, idRef.current, entete, lignes);
@@ -95,6 +101,7 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
   async function enregistrer(mode: "brouillon" | "valider" | "enregistrer") {
     if (lignes.some((l) => !l.designation.trim() || !(l.quantite > 0))) return setErreur("Chaque ligne doit avoir une désignation et une quantité.");
     if (mode !== "brouillon" && !lignes.length) return setErreur("Ajoutez au moins une ligne.");
+    if (remiseTropGrande) return setErreur("La remise dépasse le montant des articles.");
     // Facture sans client : « Client de passage » (même règle que valider_document)
     const sansClient = !entete.client_nom?.trim();
     if (mode !== "brouillon" && sansClient && type !== "facture") return setErreur("Indiquez le client.");
@@ -224,8 +231,15 @@ function Editeur({ type, document: d, lignesInitiales }: { type: TypeDocument; d
 
         <div className="flex flex-col gap-6">
           <Carte titre="Totaux">
-            {totaux.montant_taxe !== 0 && <Info libelle="Sous-total" valeur={m(totaux.sous_total)} />}
-            {totaux.montant_taxe !== 0 && <Info libelle={`${parametres?.taxe_nom} ${parametres?.taxe_taux} %${parametres?.taxe_incluse ? " (incluse)" : ""}`} valeur={m(totaux.montant_taxe)} />}
+            {(type === "facture" || type === "proforma") && (
+              <div className="mb-3">
+                <ChampRemise valeur={remise} symbole={parametres?.symbole_devise} maximum={totaux.sous_total}
+                  onChange={(r) => setEntete((e) => ({ ...e, ...r }))} />
+              </div>
+            )}
+            {(totaux.montant_taxe !== 0 || totaux.montant_remise !== 0) && <Info libelle="Sous-total" valeur={m(totaux.sous_total)} />}
+            {totaux.montant_remise !== 0 && <Info libelle={libelleRemise(remise)} valeur={`- ${m(totaux.montant_remise)}`} />}
+            {totaux.montant_taxe !== 0 && <Info libelle={`${reglageTaxe.taxe_nom} ${reglageTaxe.taxe_taux} %${reglageTaxe.taxe_incluse ? " (incluse)" : ""}`} valeur={m(totaux.montant_taxe)} />}
             <Info libelle="Total" valeur={m(totaux.total)} fort />
           </Carte>
           <Carte titre="Détails">
@@ -346,7 +360,8 @@ function Consultation({ document: d, lignes, reglements, recharger }: {
         <div className="flex flex-col gap-6">
           {d.type !== "bl" && (
             <Carte titre="Montants">
-              {d.montant_taxe !== 0 && <Info libelle="Sous-total" valeur={m(d.sous_total)} />}
+              {(d.montant_taxe !== 0 || !!d.montant_remise) && <Info libelle="Sous-total" valeur={m(d.sous_total)} />}
+              {!!d.montant_remise && <Info libelle={libelleRemise(remiseDuDocument(d))} valeur={`- ${m(d.montant_remise)}`} />}
               {d.montant_taxe !== 0 && <Info libelle={`${d.taxe_nom} ${d.taxe_taux} %`} valeur={m(d.montant_taxe)} />}
               <Info libelle="Total" valeur={m(d.total)} fort />
               {d.type === "facture" && <>

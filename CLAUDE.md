@@ -138,6 +138,13 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   Tableau de bord : ventes nettes des avoirs, encaissé = règlements en trésorerie + acomptes. Web : bouton « Créer un avoir »,
   « Utiliser un crédit », onglet Avoirs, page Ventes › Acomptes ; mobile : fiche document, `document/credit`, fiche client
   (acomptes, `client/acompte`).
+- **Remise sur une vente** (facultative, migration `remise_vente`) : `documents.remise_type` (`aucune` / `pourcentage` / `montant`),
+  `remise_valeur` (taux 0–100 ou montant), `montant_remise` calculé. Sur l'ensemble du document, avant la taxe : net = sous-total −
+  remise, base taxable réduite au prorata, taxe et total sur le net (`prive.recalculer_document` = `calculerTotaux` de `taxe.ts`).
+  Saisie dans l'en-tête d'`enregistrer_document` (clés absentes = remise inchangée ; montant > articles refusé) ; BL : jamais ;
+  proforma convertie : reprise ; avoir : pourcentage équivalent de la facture, non modifiable. Caisse : `vente_comptoir(…,
+  p_remise_type, p_remise_valeur)`. Vendeur : brouillons seulement (comme les prix). Marge du tableau de bord nette des remises.
+  Affichage : Sous-total, Remise, Taxe, Total (PDF, tickets, écrans). Web : `components/remise.tsx` ; mobile : `components/remise.tsx`.
 - **Bons de livraison** : date choisie à la création (`creer_bl(facture, livreur, date)`) et modifiable ensuite, même validés
   (`modifier_date_document`, `dateModifiable` ; vendeur : brouillon seulement) ; le reste d'un BL validé reste figé.
 - **Connexion** : e-mail (code à l'inscription), Google (web et mobile), Apple (iOS natif, `signInWithIdToken`).

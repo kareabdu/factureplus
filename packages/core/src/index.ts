@@ -27,6 +27,7 @@ export * from "./ventes";
 export * from "./regles-caisse";
 export * from "./caisse";
 export * from "./achats";
+export * from "./lecture-document";
 export * from "./resume";
 export * from "./periodes";
 export * from "./whatsapp";

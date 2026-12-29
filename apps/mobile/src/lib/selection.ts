@@ -90,3 +90,20 @@ export function editerArticle(ligne: LigneEditee | null, stock = false, emplacem
   emplacementDocument = emplacement;
   return attendre<ResultatArticle>('article', () => router.push('/document/article'));
 }
+
+// ---------------------------------------------------------------------------
+// Écran « Lire un document » : lignes d'une facture, d'un reçu ou d'un bordereau fournisseur
+// ---------------------------------------------------------------------------
+
+/** Résultat vérifié par l'utilisateur, à verser dans l'achat. */
+export type DocumentAchatLu = {
+  fournisseur_id: string | null;
+  fournisseur_nom: string | null;
+  reference: string | null;
+  /** AAAA-MM-JJ */
+  date: string | null;
+  lignes: { produit_id: string; nom: string; unite: string; quantite: number; cout_unitaire: number }[];
+};
+
+/** Ouvre l'appareil photo sur un document fournisseur et renvoie les lignes vérifiées (ou null). */
+export const lireDocumentAchat = () => attendre<DocumentAchatLu>('document-achat', () => router.push('/achat/lire-document'));

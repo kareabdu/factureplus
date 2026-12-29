@@ -103,6 +103,7 @@ function Navigation() {
         <Stack.Screen name="achats" options={{ headerShown: true, title: 'Achats' }} />
         <Stack.Screen name="achat/[id]" options={{ headerShown: true, title: 'Achat' }} />
         <Stack.Screen name="achat/editer" options={{ headerShown: true, title: 'Achat' }} />
+        <Stack.Screen name="achat/lire-document" options={{ headerShown: true, title: 'Lire un document' }} />
         <Stack.Screen name="mouvements" options={{ headerShown: true, title: 'Mouvements de stock' }} />
         <Stack.Screen name="inventaires" options={{ headerShown: true, title: 'Inventaires' }} />
         <Stack.Screen name="inventaire/[id]" options={{ headerShown: true, title: 'Inventaire' }} />

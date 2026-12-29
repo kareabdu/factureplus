@@ -53,7 +53,7 @@
         "expo-image-picker",
         {
           "photosPermission": "FacturePlus accède à vos photos pour illustrer vos produits et ajouter votre logo.",
-          "cameraPermission": "FacturePlus utilise la caméra pour photographier vos produits."
+          "cameraPermission": "FacturePlus utilise la caméra pour photographier vos produits et lire les factures ou bordereaux de vos fournisseurs."
         }
       ],
       "expo-sharing",

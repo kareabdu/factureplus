@@ -147,6 +147,13 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   Affichage : Sous-total, Remise, Taxe, Total (PDF, tickets, écrans). Web : `components/remise.tsx` ; mobile : `components/remise.tsx`.
 - **Bons de livraison** : date choisie à la création (`creer_bl(facture, livreur, date)`) et modifiable ensuite, même validés
   (`modifier_date_document`, `dateModifiable` ; vendeur : brouillon seulement) ; le reste d'un BL validé reste figé.
+- **Lecture d'un document fournisseur** (mobile, sans service extérieur ni migration) : Nouvel achat › « Scanner une facture ou
+  un bordereau » → écran `achat/lire-document.tsx` (photo d'une ou plusieurs pages) → module natif local
+  `apps/mobile/modules/lecture-texte` (Apple Vision sur iOS, ML Kit `text-recognition` inclus sur Android ; lignes de texte avec
+  positions) → `analyserDocument` (`packages/core/src/lecture-document.ts` : rangées, quantité × coût = montant, fournisseur, n°,
+  date, total) → rapprochement (`rapprocherProduit` : code-barres, référence, références fournisseur, ressemblance du nom ;
+  `produitsRapprochables`) → vérification ligne par ligne (choisir, créer le produit, ignorer) → lignes versées dans l'achat.
+  Le module natif exige un build EAS ; sans lui (ancien build, web) l'écran l'explique. Tests : `tests/lecture-document.test.ts`.
 - **Connexion** : e-mail (code à l'inscription), Google (web et mobile), Apple (iOS natif, `signInWithIdToken`).
   Pages publiques `/confidentialite` et `/assistance` (groupe `(legal)`), liées depuis l'app (exigence App Store).
 - **Modèles de documents** : 8 mises en page (`MODELES_DOCUMENT`, `impression.ts`), un modèle par type

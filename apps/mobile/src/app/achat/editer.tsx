@@ -14,7 +14,7 @@ import { confirmer, signalerErreur, vibrerSucces } from '@/lib/confirmer';
 import { ChoixEmplacement } from '@/components/emplacements';
 import { ChoixCompte } from '@/components/tresorerie';
 import { useEquipe } from '@/lib/espace';
-import { choisirFournisseur, choisirProduit } from '@/lib/selection';
+import { choisirFournisseur, choisirProduit, lireDocumentAchat } from '@/lib/selection';
 import { supabase } from '@/lib/supabase';
 
 type Ligne = LigneAchat & { nom: string; unite: string };
@@ -37,6 +37,7 @@ export default function EditerAchat() {
   const [pret, setPret] = useState(!params.id);
   const [erreur, setErreur] = useState<string | null>(null);
   const [action, setAction] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
     if (!params.id) return;
@@ -70,6 +71,30 @@ export default function EditerAchat() {
     if (!p) return;
     setLignes((ls) => ls.some((l) => l.produit_id === p.id) ? ls
       : [...ls, { produit_id: p.id, nom: p.nom, unite: p.unite, quantite: 1, cout_unitaire: p.prix_achat }]);
+  }
+
+  /** Lignes lues sur une facture, un reçu ou un bordereau du fournisseur (vérifiées sur l'écran de lecture). */
+  async function scannerDocument() {
+    const doc = await lireDocumentAchat();
+    if (!doc) return;
+    setEntete((e) => ({
+      ...e,
+      ...(!e.fournisseur_id && !e.fournisseur_nom?.trim() && (doc.fournisseur_id || doc.fournisseur_nom)
+        ? { fournisseur_id: doc.fournisseur_id, fournisseur_nom: doc.fournisseur_nom ?? '' } : {}),
+      reference_fournisseur: e.reference_fournisseur?.trim() ? e.reference_fournisseur : doc.reference,
+      date: doc.date ?? e.date,
+    }));
+    setLignes((ls) => {
+      const suite = [...ls];
+      for (const d of doc.lignes) {
+        const i = suite.findIndex((l) => l.produit_id === d.produit_id);
+        if (i >= 0) suite[i] = { ...suite[i], quantite: suite[i].quantite + d.quantite, cout_unitaire: d.cout_unitaire };
+        else suite.push({ produit_id: d.produit_id, nom: d.nom, unite: d.unite, quantite: d.quantite, cout_unitaire: d.cout_unitaire });
+      }
+      return suite;
+    });
+    setErreur(null);
+    setInfo(`${doc.lignes.length} produit${doc.lignes.length > 1 ? 's' : ''} ajouté${doc.lignes.length > 1 ? 's' : ''} depuis le document. Vérifiez puis réceptionnez.`);
   }
 
   async function fournisseur() {
@@ -128,6 +153,8 @@ export default function EditerAchat() {
         </>
       }>
         {erreur && <Alerte>{erreur}</Alerte>}
+        {info && <Alerte type="succes">{info}</Alerte>}
+        <Bouton titre="Scanner une facture ou un bordereau" icone="photo" variante="secondaire" onPress={scannerDocument} />
         <Section titre="Fournisseur">
           {entete.fournisseur_id
             ? <LigneListe icone="fournisseur" titre={entete.fournisseur_nom ?? ''} onPress={fournisseur} />

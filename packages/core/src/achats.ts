@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { ProduitRapprochable } from "./lecture-document";
 import { verifier } from "./erreurs";
 import type { Achat, EnteteAchat, LigneAchat } from "./types";
 
@@ -38,4 +39,18 @@ export async function annulerAchat(sb: SupabaseClient, id: string) {
 
 export async function supprimerAchatBrouillon(sb: SupabaseClient, id: string) {
   verifier(await sb.from("achats").delete().eq("id", id).eq("statut", "brouillon"));
+}
+
+/** Produits actifs avec leurs références chez les fournisseurs, pour rapprocher les lignes d'un document lu. */
+export async function produitsRapprochables(sb: SupabaseClient, equipeId: string): Promise<(ProduitRapprochable & { unite: string; prix_achat: number })[]> {
+  const [produits, refs] = await Promise.all([
+    sb.from("produits").select("id, nom, reference, code_barres, unite, prix_achat").eq("equipe_id", equipeId).eq("actif", true).then(verifier),
+    sb.from("produit_fournisseurs").select("produit_id, reference").eq("equipe_id", equipeId).not("reference", "is", null).then(verifier),
+  ]);
+  const parProduit = new Map<string, string[]>();
+  for (const r of (refs ?? []) as { produit_id: string; reference: string }[]) {
+    parProduit.set(r.produit_id, [...(parProduit.get(r.produit_id) ?? []), r.reference]);
+  }
+  return ((produits ?? []) as { id: string; nom: string; reference: string | null; code_barres: string | null; unite: string; prix_achat: number }[])
+    .map((p) => ({ ...p, prix_achat: Number(p.prix_achat), references_fournisseur: parProduit.get(p.id) ?? [] }));
 }

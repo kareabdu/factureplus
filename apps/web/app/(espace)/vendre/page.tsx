@@ -49,6 +49,15 @@ export default function Vendre() {
   const [remise, setRemise] = useState<Remise>(SANS_REMISE);
   const [avecRemise, setAvecRemise] = useState(false);
   const champRecherche = useRef<HTMLInputElement>(null);
+  // Dernier produit ajouté (touché ou scanné) : sa ligne du panier est mise en évidence quelques instants
+  const [misEnAvant, setMisEnAvant] = useState<{ produitId: string; fois: number } | null>(null);
+  const lignesPanier = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!misEnAvant) return;
+    lignesPanier.current?.querySelector(`[data-produit="${misEnAvant.produitId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const t = setTimeout(() => setMisEnAvant(null), 2200);
+    return () => clearTimeout(t);
+  }, [misEnAvant]);
 
   const taxe = parametres ?? { taxe_type: "aucune" as const, taxe_nom: "", taxe_taux: 0, taxe_incluse: false };
   const totaux = totauxPanier(panier, taxe, remise);
@@ -73,6 +82,7 @@ export default function Vendre() {
 
   function ajouter(p: Produit) {
     setPanier((pa) => ajouterAuPanier(pa, ligneDepuisProduitCaisse(p)));
+    setMisEnAvant((prec) => ({ produitId: p.id, fois: (prec?.fois ?? 0) + 1 }));
     setErreur(null);
   }
 
@@ -106,6 +116,7 @@ export default function Vendre() {
     setRemise(SANS_REMISE);
     setAvecRemise(false);
     setErreur(null);
+    setMisEnAvant(null);
     setVente(null);
     champRecherche.current?.focus();
   }
@@ -178,7 +189,8 @@ export default function Vendre() {
               texte={recherche ? "Essayez un autre nom, ou ajoutez un article libre." : "Ajoutez vos produits pour les vendre ici."}
               action={recherche ? undefined : <LienBouton href="/produits" icone="plus">Ajouter des produits</LienBouton>} />
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            /* Petits écrans : bandeau sur deux rangées défilant de côté, pour garder le panier visible juste dessous */
+            <div className="-mx-1 grid auto-cols-[10.5rem] grid-flow-col grid-rows-2 gap-3 overflow-x-auto px-1 pb-2 lg:mx-0 lg:auto-cols-auto lg:grid-flow-row lg:grid-cols-3 lg:grid-rows-none lg:overflow-visible lg:px-0 lg:pb-0 xl:grid-cols-4">
               {liste.slice(0, 120).map((p) => {
                 const q = quantiteDispo(p);
                 const auPanier = dansPanier.get(p.id) ?? 0;
@@ -193,9 +205,9 @@ export default function Vendre() {
                       </span>
                     )}
                     {p.image_url
-                      ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.image_url} alt="" className="mb-2 aspect-[4/3] w-full rounded-xl object-cover" />
-                      : <span className="mb-2 flex aspect-[4/3] w-full items-center justify-center rounded-xl bg-surface-retrait text-muted"><Icone nom="produits" taille={28} /></span>}
-                    <span className="line-clamp-2 text-sm font-medium">{p.nom}</span>
+                      ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.image_url} alt="" className="mb-2 hidden aspect-[4/3] w-full rounded-xl object-cover lg:block" />
+                      : <span className="mb-2 hidden aspect-[4/3] w-full items-center justify-center rounded-xl bg-surface-retrait text-muted lg:flex"><Icone nom="produits" taille={28} /></span>}
+                    <span className={`line-clamp-2 text-sm font-medium ${auPanier > 0 ? "pr-9 lg:pr-0" : ""}`}>{p.nom}</span>
                     <span className="chiffre montant mt-1 font-semibold text-primary">{m(p.prix_vente)}</span>
                     <span className={`text-xs ${q <= 0 ? "text-danger" : "text-muted"}`}>Stock : {formaterQuantite(q)} {p.unite}</span>
                   </button>
@@ -211,9 +223,11 @@ export default function Vendre() {
             {panier.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted">Touchez un produit ou scannez son code-barres.</p>
             ) : (
-              <ul className="-mx-1 mb-4 max-h-[40vh] divide-y divide-border overflow-y-auto">
+              <ul ref={lignesPanier} className="-mx-1 mb-4 max-h-[40vh] divide-y divide-border overflow-y-auto">
                 {panier.map((l, i) => (
-                  <li key={`${l.produit_id ?? l.designation}-${i}`} className="flex items-center gap-2 px-1 py-2.5">
+                  <li key={`${l.produit_id ?? l.designation}-${i}`} data-produit={l.produit_id ?? undefined}
+                    className={`flex items-center gap-2 rounded-lg px-1 py-2.5 transition-colors duration-500 ${l.produit_id && l.produit_id === misEnAvant?.produitId
+                      ? "bg-primary-soft ring-2 ring-inset ring-primary" : ""}`}>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{l.designation}</p>
                       <p className="text-xs text-muted">{m(l.prix_unitaire)}{l.unite ? ` / ${l.unite}` : ""}</p>

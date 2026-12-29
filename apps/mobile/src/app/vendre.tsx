@@ -6,21 +6,22 @@ import {
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ChampRemise } from '@/components/remise';
+import { ScanneurIntegre, type ResultatScan } from '@/components/scanneur-integre';
 import { ThemedText } from '@/components/themed-text';
 import { ChoixCompte } from '@/components/tresorerie';
 import {
-  Alerte, Bouton, Carte, Champ, ChampMontant, Ecran, Lien, LigneListe, Pastilles, Recherche, Section, Vide,
+  Alerte, Bouton, Carte, Champ, ChampMontant, Ecran, Lien, LigneListe, Pastilles, Recherche, Section,
 } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useEquipe } from '@/lib/espace';
-import { editerArticle, scannerCode } from '@/lib/selection';
+import { editerArticle } from '@/lib/selection';
 import { noterSucces } from '@/lib/avis';
 import { supabase } from '@/lib/supabase';
 import { ecrireLargeurTicket, imprimerTicket, lireLargeurTicket, partagerTicket } from '@/lib/ticket';
@@ -52,6 +53,16 @@ export default function Vendre() {
   // Remise facultative sur la vente : champ affiché à la demande
   const [remise, setRemise] = useState<Remise>(SANS_REMISE);
   const [avecRemise, setAvecRemise] = useState(false);
+  // Scanner intégré à l'écran, juste avant le panier (pas d'écran à part)
+  const [scanOuvert, setScanOuvert] = useState(false);
+  // Dernier produit ajouté : sa ligne du panier est mise en évidence quelques instants
+  const [misEnAvant, setMisEnAvant] = useState<{ produitId: string; fois: number } | null>(null);
+  const bandeau = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (!misEnAvant) return;
+    const t = setTimeout(() => setMisEnAvant(null), 2200);
+    return () => clearTimeout(t);
+  }, [misEnAvant]);
 
   const taxe = parametres ?? { taxe_type: 'aucune' as const, taxe_nom: '', taxe_taux: 0, taxe_incluse: false };
   const totaux = totauxPanier(panier, taxe, remise);
@@ -70,25 +81,40 @@ export default function Vendre() {
     const r = recherche.trim().toLowerCase();
     const trouves = r ? tous.filter((p) => p.nom.toLowerCase().includes(r) || p.reference?.toLowerCase().includes(r)
       || p.code_barres?.toLowerCase() === r) : tous;
-    return trouves.slice(0, r ? 40 : 20);
-  }, [produits.donnees, recherche]);
+    const affiches = trouves.slice(0, r ? 40 : 20);
+    if (r) return affiches;
+    // Sans recherche : les produits du panier hors des premiers affichés (scannés, par exemple) passent devant
+    const vus = new Set(affiches.map((p) => p.id));
+    const enPlus = [...dansPanier.keys()].filter((id) => !vus.has(id))
+      .map((id) => tous.find((p) => p.id === id)).filter((p): p is Produit => !!p);
+    return [...enPlus.reverse(), ...affiches];
+  }, [produits.donnees, recherche, dansPanier]);
+  /** Bandeau de produits sur deux rangées, défilant de côté : le panier reste visible sous lui. */
+  const colonnes = useMemo(() => {
+    const c: Produit[][] = [];
+    for (let i = 0; i < liste.length; i += 2) c.push(liste.slice(i, i + 2));
+    return c;
+  }, [liste]);
 
   const quantiteDispo = (p: Produit) => stocks.donnees?.get(p.id) ?? (stocks.donnees ? 0 : p.quantite);
 
   function ajouter(p: Produit) {
     setPanier((pa) => ajouterAuPanier(pa, ligneDepuisProduitCaisse(p)));
+    setMisEnAvant((prec) => ({ produitId: p.id, fois: (prec?.fois ?? 0) + 1 }));
     setErreur(null);
   }
 
-  async function scanner() {
-    const code = await scannerCode('Scanner un produit');
-    if (!code) return;
+  /** Code lu par le scanner intégré : le produit est ajouté, mis en évidence et ramené en tête du bandeau. */
+  async function lireCode(code: string): Promise<ResultatScan> {
     try {
       const p = (produits.donnees ?? []).find((x) => x.code_barres === code) ?? await produitParCodeBarres(supabase, equipeId, code);
-      if (p) ajouter(p);
-      else setErreur(`Aucun produit avec le code ${code}.`);
+      if (!p) return { ok: false, texte: `Aucun produit avec le code ${code}` };
+      ajouter(p);
+      bandeau.current?.scrollTo({ x: 0, animated: true });
+      return { ok: true, texte: `${p.nom} ajouté` };
     } catch (e) {
       setErreur((e as Error).message);
+      return { ok: false, texte: 'Lecture impossible' };
     }
   }
 
@@ -125,6 +151,7 @@ export default function Vendre() {
     setAvecRemise(false);
     setErreur(null);
     setRecherche('');
+    setMisEnAvant(null);
     setVente(null);
   }
 
@@ -204,54 +231,75 @@ export default function Vendre() {
         icone="paiement" chargement={occupe === 'encaisser'} desactive={!panier.length} onPress={() => void encaisser()} />
     }>
       <ChoixEmplacement libelle="Vendre depuis" valeur={emplacement} onChange={changerEmplacement} />
-      <Recherche valeur={recherche} onChange={setRecherche} placeholder="Rechercher un produit" onScanner={() => void scanner()} />
+      <Recherche valeur={recherche} onChange={setRecherche} placeholder="Rechercher un produit"
+        onScanner={() => { setScanOuvert((o) => !o); setErreur(null); }} />
       {produits.erreur && <Alerte>{produits.erreur}</Alerte>}
 
-      <View style={styles.grille}>
-        {liste.map((p) => {
-          const q = quantiteDispo(p);
-          const auPanier = dansPanier.get(p.id) ?? 0;
-          return (
-            <Pressable key={p.id} onPress={() => ajouter(p)} accessibilityRole="button"
-              accessibilityLabel={auPanier ? `Ajouter ${p.nom}, ${formaterQuantite(auPanier)} dans le panier` : `Ajouter ${p.nom}`}
-              accessibilityState={{ selected: auPanier > 0 }}
-              style={({ pressed }) => [styles.tuile, auPanier > 0 ? {
-                backgroundColor: theme.primarySoft, borderColor: theme.primary, borderWidth: 2, opacity: pressed ? 0.8 : 1,
-              } : { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement, borderColor: theme.border }]}>
-              {auPanier > 0 && (
-                <View style={[styles.pastillePanier, { backgroundColor: theme.primary }]}>
-                  <ThemedText type="smallBold" style={{ color: theme.onPrimary, fontSize: 13 }}>×{formaterQuantite(auPanier)}</ThemedText>
-                </View>
-              )}
-              <ThemedText type="smallBold" numberOfLines={2} style={{ fontSize: 14, paddingRight: auPanier > 0 ? 36 : 0 }}>{p.nom}</ThemedText>
-              <ThemedText type="smallBold" style={{ color: theme.primary }}>{m(p.prix_vente)}</ThemedText>
-              <ThemedText type="small" style={{ color: q <= 0 ? theme.danger : theme.textSecondary }}>
-                Stock : {formaterQuantite(q)} {p.unite}
-              </ThemedText>
-            </Pressable>
-          );
-        })}
-      </View>
-      {!produits.chargement && liste.length === 0 && (
-        <Vide icone="produits" titre={recherche ? 'Aucun produit trouvé' : 'Aucun produit'}
-          texte={recherche ? 'Essayez un autre nom, ou ajoutez un article libre.' : 'Ajoutez vos produits pour les vendre ici.'} />
-      )}
-      <Bouton titre="Article libre" icone="ajouter" variante="secondaire" onPress={() => void articleLibre()} />
+      <Section titre={recherche.trim() ? `Produits trouvés · ${liste.length}` : 'Produits'}
+        action={<Pressable onPress={() => void articleLibre()} hitSlop={8} accessibilityRole="button">
+          <ThemedText type="smallBold" style={{ color: theme.primary }}>+ Article libre</ThemedText>
+        </Pressable>}>
+        {liste.length > 0 ? (
+          <ScrollView ref={bandeau} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.bandeau}>
+            {colonnes.map((col) => (
+              <View key={col[0].id} style={styles.colonne}>
+                {col.map((p) => {
+                  const q = quantiteDispo(p);
+                  const auPanier = dansPanier.get(p.id) ?? 0;
+                  return (
+                    <Pressable key={p.id} onPress={() => ajouter(p)} accessibilityRole="button"
+                      accessibilityLabel={auPanier ? `Ajouter ${p.nom}, ${formaterQuantite(auPanier)} dans le panier` : `Ajouter ${p.nom}`}
+                      accessibilityState={{ selected: auPanier > 0 }}
+                      style={({ pressed }) => [styles.tuile, auPanier > 0 ? {
+                        backgroundColor: theme.primarySoft, borderColor: theme.primary, borderWidth: 2, opacity: pressed ? 0.8 : 1,
+                      } : { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement, borderColor: theme.border }]}>
+                      {auPanier > 0 && (
+                        <View style={[styles.pastillePanier, { backgroundColor: theme.primary }]}>
+                          <ThemedText type="smallBold" style={{ color: theme.onPrimary, fontSize: 12 }}>×{formaterQuantite(auPanier)}</ThemedText>
+                        </View>
+                      )}
+                      <ThemedText type="smallBold" numberOfLines={1} style={{ fontSize: 14, paddingRight: auPanier > 0 ? 34 : 0 }}>{p.nom}</ThemedText>
+                      <ThemedText type="smallBold" style={{ color: theme.primary }}>{m(p.prix_vente)}</ThemedText>
+                      <ThemedText type="small" numberOfLines={1} style={{ color: q <= 0 ? theme.danger : theme.textSecondary, fontSize: 12 }}>
+                        Stock : {formaterQuantite(q)} {p.unite}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </ScrollView>
+        ) : !produits.chargement && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {recherche ? 'Aucun produit trouvé. Essayez un autre nom, ou ajoutez un article libre.' : 'Aucun produit. Ajoutez vos produits pour les vendre ici.'}
+          </ThemedText>
+        )}
+      </Section>
+
+      {scanOuvert && <ScanneurIntegre onCode={lireCode} onFermer={() => setScanOuvert(false)} />}
 
       <Section titre={`Panier${totaux.articles ? ` · ${formaterQuantite(totaux.articles)}` : ''}`}
         action={panier.length ? <Pressable onPress={() => setPanier([])} hitSlop={8}><ThemedText type="small" style={{ color: theme.danger }}>Vider</ThemedText></Pressable> : undefined}>
         {panier.length === 0 && <ThemedText type="small" themeColor="textSecondary">Touchez un produit ou scannez son code-barres.</ThemedText>}
-        {panier.map((l, i) => (
-          <View key={`${l.produit_id ?? l.designation}-${i}`} style={[styles.ligne, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-            <Pressable style={{ flex: 1, gap: 2 }} onPress={() => void modifierLigne(i)} accessibilityRole="button">
-              <ThemedText type="smallBold" numberOfLines={1}>{l.designation}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">{m(l.prix_unitaire)} · {m(Math.round(l.prix_unitaire * l.quantite))}</ThemedText>
-            </Pressable>
-            <BoutonQuantite icone="retirer" libelle="Retirer un" onPress={() => setPanier((pa) => changerQuantite(pa, i, -1))} />
-            <ThemedText type="smallBold" style={{ minWidth: 32, textAlign: 'center' }}>{formaterQuantite(l.quantite)}</ThemedText>
-            <BoutonQuantite icone="ajouter" libelle="Ajouter un" onPress={() => setPanier((pa) => changerQuantite(pa, i, 1))} />
-          </View>
-        ))}
+        {panier.map((l, i) => {
+          const enAvant = !!l.produit_id && l.produit_id === misEnAvant?.produitId;
+          return (
+            <View key={`${l.produit_id ?? l.designation}-${i}`} style={[styles.ligne, enAvant
+              ? { backgroundColor: theme.primarySoft, borderColor: theme.primary, borderWidth: 2 }
+              : { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+              <Pressable style={{ flex: 1, gap: 2 }} onPress={() => void modifierLigne(i)} accessibilityRole="button">
+                <ThemedText type="smallBold" numberOfLines={1}>{l.designation}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">{m(l.prix_unitaire)} · {m(Math.round(l.prix_unitaire * l.quantite))}</ThemedText>
+              </Pressable>
+              <BoutonQuantite icone="retirer" libelle="Retirer un" onPress={() => setPanier((pa) => changerQuantite(pa, i, -1))} />
+              <ThemedText type="smallBold" style={{ minWidth: 32, textAlign: 'center', color: enAvant ? theme.primary : undefined }}>
+                {formaterQuantite(l.quantite)}
+              </ThemedText>
+              <BoutonQuantite icone="ajouter" libelle="Ajouter un" onPress={() => setPanier((pa) => changerQuantite(pa, i, 1))} />
+            </View>
+          );
+        })}
       </Section>
 
       {panier.length > 0 && (
@@ -324,9 +372,10 @@ function LigneTotal({ libelle, valeur, fort = false }: { libelle: string; valeur
 }
 
 const styles = StyleSheet.create({
-  grille: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  tuile: { flexBasis: '47%', flexGrow: 1, gap: 2, padding: Spacing.two + Spacing.one, borderRadius: Rayons.grand, borderWidth: StyleSheet.hairlineWidth },
-  pastillePanier: { position: 'absolute', top: Spacing.two, right: Spacing.two, minWidth: 28, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999, alignItems: 'center' },
+  bandeau: { gap: Spacing.two, paddingRight: Spacing.two },
+  colonne: { gap: Spacing.two },
+  tuile: { width: 150, gap: 1, paddingHorizontal: Spacing.two + Spacing.one, paddingVertical: Spacing.two, borderRadius: Rayons.grand, borderWidth: StyleSheet.hairlineWidth },
+  pastillePanier: { position: 'absolute', top: 6, right: 6, minWidth: 26, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999, alignItems: 'center' },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two + Spacing.one, borderRadius: Rayons.moyen, borderWidth: StyleSheet.hairlineWidth },
   quantite: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },

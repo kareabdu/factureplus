@@ -32,6 +32,7 @@ export * from "./resume";
 export * from "./periodes";
 export * from "./whatsapp";
 export * from "./impression";
+export * from "./site-web";
 export * from "./design";
 export * from "./listes";
 export * from "./signature";

@@ -4,6 +4,7 @@ import { traduireErreur } from "./erreurs";
 import { fusionnerLignesProduit } from "./fusion-lignes";
 import { LIBELLES_MODE_PAIEMENT, LIBELLES_TYPE_DOCUMENT, resteAPayer } from "./libelles";
 import { formaterMontant, formaterQuantite } from "./montants";
+import { adresseSiteWeb } from "./site-web";
 import { libelleRemise, remiseDuDocument } from "./taxe";
 import type { Document, LigneDocument, ModeleDocument, Parametres, Reglement } from "./types";
 
@@ -46,6 +47,12 @@ export const estCouleurValide = (c: string | null | undefined): c is string => !
 
 const echapper = (s: string | null | undefined) =>
   (s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Site web de l'entreprise tel que saisi, en lien cliquable dans le PDF quand c'est une adresse valide. */
+const lienSite = (site: string) => {
+  const adresse = adresseSiteWeb(site);
+  return adresse ? `<a class="lien" href="${echapper(adresse)}" target="_blank" rel="noopener">${echapper(site.trim())}</a>` : echapper(site);
+};
 
 const multiligne = (s: string | null | undefined) => echapper(s).replace(/\n/g, "<br>");
 
@@ -104,7 +111,7 @@ export function htmlDocument(args: {
       ${p.adresse ? `<div class="adresse">${multiligne(p.adresse)}</div>` : ""}
       ${telephones ? `<div>${telephones}</div>` : ""}
       ${p.email ? `<div>${echapper(p.email)}</div>` : ""}
-      ${p.site_web ? `<div>${echapper(p.site_web)}</div>` : ""}
+      ${p.site_web?.trim() ? `<div>${lienSite(p.site_web)}</div>` : ""}
       ${legal.map((l) => `<div>${l}</div>`).join("")}
     </div>`;
 
@@ -234,7 +241,7 @@ export function htmlDocument(args: {
               ${p.adresse ? `<div class="adresse">${multiligne(p.adresse)}</div>` : ""}
               ${telephonesEntreprise(p).map((t) => `<div>${echapper(t)}</div>`).join("")}
               ${p.email ? `<div>${echapper(p.email)}</div>` : ""}
-              ${p.site_web ? `<div>${echapper(p.site_web)}</div>` : ""}
+              ${p.site_web?.trim() ? `<div>${lienSite(p.site_web)}</div>` : ""}
               ${legal.map((l) => `<div>${l}</div>`).join("")}
             </div>
           </div>
@@ -319,6 +326,7 @@ export function htmlDocument(args: {
   .contenu { flex: 1; }
   hr { border: 0; border-top: 1px solid #e3e7ea; margin: 18px 0; }
   .accent { color: ${couleur} !important; }
+  a.lien { color: inherit; text-decoration: none; }
   .etiquette { font-size: 8.5px; letter-spacing: .07em; text-transform: uppercase; color: #8a949e; margin-bottom: 2px; }
   .ligne-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
   .identite { display: flex; gap: 14px; align-items: flex-start; }

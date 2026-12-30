@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Badge, BoutonFlottant, Carte, useMargeOnglets, ErreurChargement, LigneListe, Pastilles, Recherche, Vide } from '@/components/ui';
+import { Badge, BoutonFlottant, Carte, useMargeOnglets, ErreurChargement, LigneListe, MenuFlottant, Pastilles, Recherche, Vide } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useEquipe } from '@/lib/espace';
 import { supabase } from '@/lib/supabase';
@@ -92,7 +92,13 @@ export default function Ventes() {
           renderItem={({ item }) => <LigneDocument d={item} symbole={symbole} />}
           ItemSeparatorComponent={() => <View style={{ height: Spacing.two }} />}
         />
-        {type !== 'bl' && type !== 'avoir' && (
+        {type === 'facture' && (
+          <MenuFlottant libelle="Nouvelle vente" choix={[
+            { libelle: 'Vente rapide', icone: 'paiement', onPress: () => router.push('/vendre') },
+            { libelle: 'Nouvelle facture', icone: 'document', onPress: () => router.push({ pathname: '/document/editer', params: { type } }) },
+          ]} />
+        )}
+        {type === 'proforma' && (
           <BoutonFlottant libelle={`Nouvelle ${LIBELLES_TYPE_DOCUMENT[type].toLowerCase()}`}
             onPress={() => router.push({ pathname: '/document/editer', params: { type } })} />
         )}

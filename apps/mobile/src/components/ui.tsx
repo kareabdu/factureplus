@@ -738,6 +738,46 @@ export function BoutonFlottant({ onPress, libelle, icone = 'ajouter' }: { onPres
   );
 }
 
+export type ChoixFlottant = { libelle: string; icone: NomIcone; onPress: () => void };
+
+/**
+ * Bouton flottant qui ouvre un petit menu de choix (pilules empilées au-dessus du bouton, fond assombri).
+ * Le + devient une croix tant que le menu est ouvert ; toucher le fond ou la croix le referme.
+ * À placer en dernier dans l'écran, comme BoutonFlottant.
+ */
+export function MenuFlottant({ libelle, choix }: { libelle: string; choix: ChoixFlottant[] }) {
+  const theme = useTheme();
+  const marge = useMargeOnglets();
+  const { right } = useSafeAreaInsets();
+  const [ouvert, setOuvert] = useState(false);
+  const bas = marge + Spacing.four;
+  return (
+    <>
+      {ouvert && (
+        <>
+          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.35)' }]}
+            onPress={() => setOuvert(false)} accessibilityLabel="Fermer le menu" />
+          <View style={[styles.menuFlottant, { bottom: bas + 60 + Spacing.three, right: right + Spacing.four }]}>
+            {choix.map((c) => (
+              <Pressable key={c.libelle} accessibilityRole="button" accessibilityLabel={c.libelle}
+                onPress={() => { setOuvert(false); c.onPress(); }}
+                style={({ pressed }) => [styles.choixFlottant, { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 }]}>
+                <Icone nom={c.icone} taille={22} couleur={theme.primary} />
+                <ThemedText type="smallBold" style={{ fontSize: 17 }}>{c.libelle}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+      <Pressable onPress={() => setOuvert((o) => !o)} accessibilityRole="button"
+        accessibilityLabel={ouvert ? 'Fermer le menu' : libelle} accessibilityState={{ expanded: ouvert }}
+        style={({ pressed }) => [styles.flottant, { bottom: bas, right: right + Spacing.four, backgroundColor: theme.primary, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
+        <Icone nom={ouvert ? 'fermer' : 'ajouter'} taille={26} couleur={theme.onPrimary} />
+      </Pressable>
+    </>
+  );
+}
+
 export function Lien({ titre, onPress }: { titre: string; onPress: () => void }) {
   const theme = useTheme();
   return (
@@ -788,5 +828,11 @@ export const styles = StyleSheet.create({
     position: 'absolute', right: Spacing.four, bottom: Spacing.four, width: 60, height: 60, borderRadius: 30,
     alignItems: 'center', justifyContent: 'center',
     boxShadow: '0 6px 16px rgba(0,0,0,0.22)',
+  },
+  menuFlottant: { position: 'absolute', alignItems: 'flex-end', gap: Spacing.three },
+  choixFlottant: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56,
+    paddingHorizontal: Spacing.four, borderRadius: Rayons.plein,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
   },
 });

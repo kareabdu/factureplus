@@ -2,19 +2,20 @@ import {
   COULEURS_DOCUMENT, documentExemple, estCouleurValide, htmlDocument, MODELES_DOCUMENT, type ModeleDocument, type Parametres,
   type TypeDocument,
 } from '@factureplus/core';
-import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, type ComponentRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ApercuHtml } from '@/components/apercu-html';
 import { Icone } from '@/components/icone';
 import { SelecteurCouleur } from '@/components/selecteur-couleur';
 import { ThemedText } from '@/components/themed-text';
-import { Rayons, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
  * Choix du modèle d'un type de document (8 mises en page) et de sa couleur, avec un vrai aperçu en direct
- * (document d'exemple rendu avec le même gabarit que le PDF). Les miniatures (deux rangées de 4) schématisent chaque en-tête.
+ * (document d'exemple rendu avec le même gabarit que le PDF). Les miniatures schématisent chaque en-tête :
+ * une seule rangée qui défile, cartes de la même taille qu'une grille de 2 colonnes.
  */
 export function ChoixModele({ modele, couleur, parametres, onChange, type = 'facture', sansCouleur = false }: {
   modele: ModeleDocument;
@@ -26,6 +27,11 @@ export function ChoixModele({ modele, couleur, parametres, onChange, type = 'fac
   sansCouleur?: boolean;
 }) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  // Même largeur qu'une colonne sur deux (marges de l'écran déduites)
+  const largeurCarte = Math.max(130, (Math.min(width, MaxContentWidth) - 2 * MARGE_ECRAN - ECART) / 2);
+  const defileur = useRef<ComponentRef<typeof ScrollView>>(null);
+  const place = useRef(false);
   const accent = estCouleurValide(couleur) ? couleur : '#147A2E';
   const html = useMemo(() => {
     const { document, lignes } = documentExemple(parametres, type);
@@ -34,22 +40,30 @@ export function ChoixModele({ modele, couleur, parametres, onChange, type = 'fac
 
   return (
     <View style={{ gap: Spacing.three }}>
-      <View style={styles.grille}>
+      <ScrollView ref={defileur} horizontal showsHorizontalScrollIndicator
+        style={{ marginHorizontal: -MARGE_ECRAN }} contentContainerStyle={styles.rangeeModeles}
+        onLayout={() => {
+          // Ouvre la rangée sur le modèle choisi s'il est plus loin que les deux premiers
+          if (place.current) return;
+          place.current = true;
+          const i = MODELES_DOCUMENT.findIndex((mo) => mo.code === modele);
+          if (i > 1) defileur.current?.scrollTo({ x: (i - 1) * (largeurCarte + ECART), animated: false });
+        }}>
         {MODELES_DOCUMENT.map((mo) => {
           const choisi = mo.code === modele;
           return (
             <Pressable key={mo.code} onPress={() => onChange({ modele: mo.code })}
               accessibilityRole="radio" accessibilityState={{ selected: choisi }} accessibilityLabel={`Modèle ${mo.libelle} : ${mo.description}`}
-              style={[styles.carte, { borderColor: choisi ? accent : theme.border, borderWidth: choisi ? 2 : 1, backgroundColor: theme.backgroundElement }]}>
+              style={[styles.carte, { width: largeurCarte, borderColor: choisi ? accent : theme.border, borderWidth: choisi ? 2 : 1, backgroundColor: theme.backgroundElement }]}>
               <Miniature modele={mo.code} couleur={accent} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                {choisi && <Icone nom="valider" taille={12} couleur={accent} />}
-                <ThemedText type="smallBold" numberOfLines={2} style={{ flexShrink: 1, fontSize: 12, lineHeight: 15, textAlign: 'center' }}>{mo.libelle}</ThemedText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+                {choisi && <Icone nom="valider" taille={16} couleur={accent} />}
+                <ThemedText type="smallBold" numberOfLines={1} style={{ flexShrink: 1 }}>{mo.libelle}</ThemedText>
               </View>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       {!sansCouleur && (
         <View style={{ gap: Spacing.two }}>
@@ -118,7 +132,7 @@ function Miniature({ modele, couleur }: { modele: ModeleDocument; couleur: strin
     case 'moderne':
       entete = (
         <>
-          <View style={[styles.rangee, { backgroundColor: '#EEF1F3', margin: -4, marginBottom: 0, padding: 4 }]}>
+          <View style={[styles.rangee, { backgroundColor: '#EEF1F3', margin: -6, marginBottom: 0, padding: 6 }]}>
             <View style={styles.rangee}>{carre}{textes()}</View>
             <View style={{ gap: 2, alignItems: 'flex-end' }}>{trait(20, 4, couleur)}{trait(16)}{trait(14, 3, couleur)}</View>
           </View>
@@ -138,7 +152,7 @@ function Miniature({ modele, couleur }: { modele: ModeleDocument; couleur: strin
     case 'colore':
       entete = (
         <>
-          <View style={{ flexDirection: 'row', gap: 2, margin: -4, marginBottom: 4 }}>
+          <View style={{ flexDirection: 'row', gap: 2, margin: -6, marginBottom: 4 }}>
             <View style={{ width: '50%', height: 4, backgroundColor: couleur }} />
             <View style={{ width: 6, height: 4, backgroundColor: couleur, opacity: 0.6 }} />
             <View style={{ width: 6, height: 4, backgroundColor: couleur, opacity: 0.4 }} />
@@ -182,11 +196,14 @@ function Miniature({ modele, couleur }: { modele: ModeleDocument; couleur: strin
   );
 }
 
+/** Marge horizontale de l'écran (styles.contenu de ui.tsx) : la rangée défile jusqu'aux bords */
+const MARGE_ECRAN = Spacing.three + Spacing.one;
+const ECART = Spacing.two + Spacing.one;
+
 const styles = StyleSheet.create({
-  // 8 modèles sur deux rangées de 4
-  grille: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  carte: { flexBasis: '22%', flexGrow: 1, borderRadius: Rayons.petit, padding: Spacing.one, gap: Spacing.one, alignItems: 'stretch' },
-  page: { aspectRatio: 0.72, backgroundColor: '#FFFFFF', borderTopWidth: 3, borderRadius: 3, padding: 4, overflow: 'hidden',
+  rangeeModeles: { flexDirection: 'row', gap: ECART, paddingHorizontal: MARGE_ECRAN, paddingBottom: Spacing.one },
+  carte: { borderRadius: Rayons.moyen, padding: Spacing.two, gap: Spacing.two, alignItems: 'stretch' },
+  page: { aspectRatio: 0.72, backgroundColor: '#FFFFFF', borderTopWidth: 3, borderRadius: 3, padding: 6, overflow: 'hidden',
     boxShadow: '0 1px 4px rgba(0,0,0,0.15)' },
   rangee: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 4 },
   couleurs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

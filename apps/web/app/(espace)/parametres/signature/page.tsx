@@ -70,7 +70,7 @@ export default function PageSignature() {
 
   return (
     <div className="max-w-2xl">
-      <Link href="/parametres" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-foreground">← Retour aux paramètres</Link>
+      <Link href="/parametres" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-foreground">← Entreprise et factures</Link>
       <EnTetePage titre="Signature" />
       <Carte titre="Signature des factures">
         <div className="flex flex-col gap-4">

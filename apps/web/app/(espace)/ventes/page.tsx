@@ -30,7 +30,11 @@ function Ventes() {
   const m = (v: number) => formaterMontant(v, parametres?.symbole_devise);
 
   const statuts: StatutDocument[] | undefined = vue === "impayes" ? ["emis"] : vue === "brouillons" ? ["brouillon"] : undefined;
-  const { donnees, chargement, erreur } = useDonnees(() => listerDocuments(supabase, equipeId, type, { recherche: r, statuts, utilisateurId: vendeur || undefined }), [equipeId, type, vue, r, vendeur]);
+  const { donnees, chargement, erreur } = useDonnees(() => listerDocuments(supabase, equipeId, type, {
+    recherche: r, statuts, utilisateurId: vendeur || undefined,
+    // Factures annulées : seulement dans la fiche du client
+    sansAnnules: type === "facture",
+  }), [equipeId, type, vue, r, vendeur]);
   const reste = (donnees ?? []).filter((d) => d.type === "facture" && d.statut === "emis").reduce((s, d) => s + resteAPayer(d), 0);
 
   return (

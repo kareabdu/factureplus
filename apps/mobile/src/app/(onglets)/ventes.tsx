@@ -29,6 +29,8 @@ export default function Ventes() {
     () => listerDocuments(supabase, equipeId, type, {
       recherche: r,
       statuts: vue === 'impayes' ? ['emis'] : vue === 'brouillons' ? ['brouillon'] : undefined,
+      // Factures annulées : seulement dans la fiche du client
+      sansAnnules: type === 'facture',
     }),
     [equipeId, type, vue, r],
   );

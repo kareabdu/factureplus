@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useState, type FormEvent } from "react";
+import { useDeferredValue, useState, type FormEvent, type ReactNode } from "react";
 
 import { Alerte, Bouton, Carte, Champ, EnTetePage, Modale, Recherche, Tableau, Vide, Zone } from "@/components/ui";
 import type { NomIcone } from "@/components/icones";
@@ -18,7 +18,7 @@ export interface Tiers {
 type Saisie = Omit<Tiers, "id">;
 
 /** Page commune clients / fournisseurs : liste, recherche, création et modification en fenêtre. */
-export function PageTiers({ titre, icone, singulier, avecContact = false, lister, creer, modifier, supprimer }: {
+export function PageTiers({ titre, icone, singulier, avecContact = false, lister, creer, modifier, supprimer, fiche }: {
   titre: string;
   icone: NomIcone;
   singulier: string;
@@ -27,6 +27,8 @@ export function PageTiers({ titre, icone, singulier, avecContact = false, lister
   creer: (equipeId: string, s: Saisie) => Promise<unknown>;
   modifier: (id: string, s: Saisie) => Promise<unknown>;
   supprimer: (id: string) => Promise<unknown>;
+  /** Contenu ajouté sous le formulaire d'un tiers existant (ex. factures du client) */
+  fiche?: (t: Tiers) => ReactNode;
 }) {
   const { equipeId, peut } = useEquipe();
   const [recherche, setRecherche] = useState("");
@@ -101,6 +103,7 @@ export function PageTiers({ titre, icone, singulier, avecContact = false, lister
             <Bouton type="submit" chargement={chargement}>Enregistrer</Bouton>
           </div>
         </form>
+        {courant && fiche?.(courant)}
       </Modale>
     </>
   );

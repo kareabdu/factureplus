@@ -22,6 +22,8 @@ export interface FiltreDocuments {
   /** Auteur du document (vendeur) */
   utilisateurId?: string;
   limite?: number;
+  /** Sans les documents annulés (listes de ventes ; la fiche client les garde) */
+  sansAnnules?: boolean;
 }
 
 export async function listerDocuments(
@@ -30,6 +32,7 @@ export async function listerDocuments(
   let q = sb.from("documents").select("*").eq("equipe_id", equipeId).eq("type", type)
     .order("date", { ascending: false }).order("created_at", { ascending: false }).limit(filtre.limite ?? 200);
   if (filtre.statuts?.length) q = q.in("statut", filtre.statuts);
+  if (filtre.sansAnnules) q = q.neq("statut", "annule");
   if (filtre.clientId) q = q.eq("client_id", filtre.clientId);
   if (filtre.utilisateurId) q = q.eq("user_id", filtre.utilisateurId);
   if (filtre.recherche?.trim()) {

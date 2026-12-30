@@ -125,7 +125,13 @@ function Navigation() {
         <Stack.Screen name="fournisseur/[id]" options={{ headerShown: true, title: 'Fournisseur' }} />
         <Stack.Screen name="categories" options={{ headerShown: true, title: 'Catégories' }} />
         <Stack.Screen name="import-export" options={{ headerShown: true, title: 'Import / export' }} />
-        <Stack.Screen name="parametres" options={{ headerShown: true, title: 'Entreprise' }} />
+        <Stack.Screen name="parametres/index" options={{ headerShown: true, title: 'Entreprise et factures' }} />
+        <Stack.Screen name="parametres/identite" options={{ headerShown: true, title: 'Identité' }} />
+        <Stack.Screen name="parametres/coordonnees" options={{ headerShown: true, title: 'Coordonnées' }} />
+        <Stack.Screen name="parametres/numerotation" options={{ headerShown: true, title: 'Numérotation' }} />
+        <Stack.Screen name="parametres/taxe" options={{ headerShown: true, title: 'Taxe' }} />
+        <Stack.Screen name="parametres/modeles" options={{ headerShown: true, title: 'Modèles de documents' }} />
+        <Stack.Screen name="parametres/textes" options={{ headerShown: true, title: 'Textes des factures' }} />
         {/* Pas de glissement retour : il emportait l'écran pendant la signature au doigt */}
         <Stack.Screen name="signature" options={{ headerShown: true, title: 'Signature', gestureEnabled: false, fullScreenGestureEnabled: false }} />
         <Stack.Screen name="compte" options={{ headerShown: true, title: 'Mon compte' }} />

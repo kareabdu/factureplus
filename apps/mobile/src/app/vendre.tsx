@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { BandeauAbonnement } from '@/components/bandeau-abonnement';
+import { AccesExpire } from '@/components/bandeau-abonnement';
 import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ChampRemise } from '@/components/remise';
@@ -29,7 +29,7 @@ import { ecrireLargeurTicket, imprimerTicket, lireLargeurTicket, partagerTicket 
 
 /** Vente au comptoir : produits touchés ou scannés, encaissement, monnaie et ticket de caisse en une étape. */
 export default function Vendre() {
-  const { equipeId, parametres, emplacements, multiEmplacements, emplacementCourant, choisirEmplacementCourant, abonnement, peut } = useEquipe();
+  const { equipeId, parametres, emplacements, multiEmplacements, emplacementCourant, choisirEmplacementCourant } = useEquipe();
   const theme = useTheme();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const m = (v: number) => formaterMontant(v, symbole);
@@ -111,7 +111,6 @@ export default function Vendre() {
     return r;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parametres?.autoriser_stock_negatif, dansPanier, produits.donnees, stocks.donnees]);
-  const accesExpire = abonnement?.etat === 'expire';
 
   function ajouter(p: Produit) {
     setPanier((pa) => ajouterAuPanier(pa, ligneDepuisProduitCaisse(p)));
@@ -250,7 +249,7 @@ export default function Vendre() {
       </View>
     }>
       {/* Accès expiré : dit dès l'ouverture de l'écran, avant de remplir le panier */}
-      {accesExpire && (peut('abonnement') ? <BandeauAbonnement /> : <Alerte>Votre accès a expiré : vos données sont en lecture seule.</Alerte>)}
+      <AccesExpire />
       <ChoixEmplacement libelle="Vendre depuis" valeur={emplacement} onChange={changerEmplacement} />
       <Recherche valeur={recherche} onChange={setRecherche} placeholder="Rechercher un produit"
         onScanner={() => { setScanOuvert((o) => !o); setErreur(null); }} />

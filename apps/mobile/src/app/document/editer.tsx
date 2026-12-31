@@ -10,6 +10,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { AccesExpire } from '@/components/bandeau-abonnement';
 import { ApercuHtml } from '@/components/apercu-html';
 import { ChampDate, versIso } from '@/components/champ-date';
 import { ChoixEmplacement, useNomEmplacement } from '@/components/emplacements';
@@ -233,6 +234,8 @@ export default function EditerDocument() {
       ) : (
         <Bouton titre="Enregistrer les modifications" onPress={() => enregistrer('enregistrer')} chargement={action === 'enregistrer'} />
       )}>
+        {/* Accès expiré : dit dès l'ouverture, avant de saisir le document */}
+        <AccesExpire />
         {erreur && <Alerte>{erreur}</Alerte>}
         <Bouton titre={apercu ? "Masquer l'aperçu" : 'Aperçu du document'} icone="document" variante="secondaire"
           onPress={() => setApercu((v) => !v)} />

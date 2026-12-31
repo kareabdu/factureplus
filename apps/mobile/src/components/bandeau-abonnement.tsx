@@ -4,6 +4,7 @@ import { Platform, Pressable, View } from 'react-native';
 
 import { Icone } from '@/components/icone';
 import { ThemedText } from '@/components/themed-text';
+import { Alerte } from '@/components/ui';
 import { Rayons, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useEquipe } from '@/lib/espace';
@@ -36,4 +37,12 @@ export function BandeauAbonnement() {
       <Icone nom="suivant" taille={16} couleur={theme.textSecondary} />
     </Pressable>
   );
+}
+
+/** Accès expiré : dit dès l'ouverture d'un écran de saisie (vente, facture, proforma), avant de remplir quoi que ce soit.
+ * Propriétaire : bandeau vers l'accès ; employé : message simple (l'accès dépend du propriétaire). */
+export function AccesExpire() {
+  const { abonnement, peut } = useEquipe();
+  if (abonnement?.etat !== 'expire') return null;
+  return peut('abonnement') ? <BandeauAbonnement /> : <Alerte>Votre accès a expiré : vos données sont en lecture seule.</Alerte>;
 }

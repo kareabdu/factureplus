@@ -1,5 +1,6 @@
 // Envoi des notifications push (file « notifications_push ») : stock bas / rupture aux membres de l'équipe,
-// paiement d'abonnement confirmé aux administrateurs de la plateforme (jetons choisis par la base).
+// paiement d'abonnement confirmé aux administrateurs de la plateforme, nouvelle version de l'app iPhone (« maj ») à
+// tous les appareils iOS (jetons choisis par la base).
 // Appelée par pg_net après chaque ajout dans la file (déclencheur prive.declencher_envoi_push), sans JWT :
 // elle n'accepte aucune donnée, se contente de vider la file (réservation « skip locked » en base : un appel
 // en double n'envoie rien deux fois). Les jetons refusés par Expo (appareil désinstallé) sont supprimés.
@@ -8,13 +9,16 @@ import { clientService } from "../_shared/unitech.ts";
 
 const URL_EXPO = "https://exp.host/--/api/v2/push/send";
 const TAILLE_LOT = 100;
+/** Même lien que LIEN_APP_STORE (@factureplus/core) */
+const LIEN_APP_STORE = "https://apps.apple.com/app/id6836078001";
 
 interface Notification {
   id: number;
   /** Absent avant la migration push_paiements : stock */
-  type?: "stock" | "paiement";
+  type?: "stock" | "paiement" | "maj";
   produit_id: string | null;
   paiement_id?: string | null;
+  version?: string | null;
   niveau: "bas" | "rupture" | null;
   titre: string;
   corps: string;
@@ -27,8 +31,11 @@ interface Message {
   body: string;
   sound: "default";
   priority: "high";
-  channelId: string;
-  data: { type: "stock"; produitId: string; url: string } | { type: "paiement"; paiementId: string; url: "/admin" };
+  channelId?: string;
+  data:
+    | { type: "stock"; produitId: string; url: string }
+    | { type: "paiement"; paiementId: string; url: "/admin" }
+    | { type: "maj"; version: string; url: string };
 }
 
 interface Ticket {
@@ -63,6 +70,9 @@ Deno.serve(async (req) => {
           priority: "high" as const,
           ...(n.type === "paiement"
             ? { channelId: "abonnements", data: { type: "paiement" as const, paiementId: n.paiement_id ?? "", url: "/admin" as const } }
+            : n.type === "maj"
+            // iOS seulement (pas de canal Android) ; l'app ouvre l'App Store au toucher
+            ? { data: { type: "maj" as const, version: n.version ?? "", url: LIEN_APP_STORE } }
             : { channelId: "stock", data: { type: "stock" as const, produitId: n.produit_id ?? "", url: `/produit/${n.produit_id}` } }),
         },
       })));

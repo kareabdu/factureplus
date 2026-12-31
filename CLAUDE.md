@@ -177,6 +177,9 @@ Après chaque modification : commiter et pousser sur `main` sans demander (véri
   File générique (`notifications_push.type`) : `paiement` = paiement d'abonnement confirmé (hors manuel), déclencheur
   `notifier_paiement` sur `paiements_abonnement`, envoyé aux appareils des `administrateurs_plateforme` (canal Android
   `abonnements`, toucher → Administration).
+- **Annonce de version** (iPhone) : Administration › « Annoncer une version » → RPC `admin_annoncer_version` (une fois par
+  version, table `annonces_version`) → file `notifications_push` type `maj` → `push-stock` → tous les jetons iOS ; toucher →
+  App Store. Le bandeau `bandeau-mise-a-jour.tsx` de l'accueil lit aussi la version de l'App Store (toutes les 12 h).
 - **Rappels d'abonnement par e-mail** (les apps iOS / Android n'affichent aucun paiement) : pg_cron chaque jour à 9 h →
   fonction Edge `rappels-abonnement` (sans JWT) → `reserver_rappels_abonnement` (rôle service, fin proche à 2 jours ou
   expiré depuis 2 jours, un rappel par type et échéance dans `rappels_abonnement`) → Resend. Secret `RESEND_API_KEY`.

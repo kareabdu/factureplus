@@ -135,3 +135,39 @@ export function csvUtilisateurs(utilisateurs: UtilisateurPlateforme[]): string {
   ].map(echapper).join(";"));
   return [entete.join(";"), ...lignes].join("\n");
 }
+
+// -----------------------------------------------------------------------------
+// Annonce d'une nouvelle version de l'app iPhone (notification push à tous les iPhone enregistrés)
+// -----------------------------------------------------------------------------
+
+export interface AnnonceVersion {
+  version: string;
+  titre: string;
+  corps: string;
+  appareils: number;
+  annoncee_le: string;
+}
+
+/** Appareils iOS (et comptes) qui recevraient la notification. */
+export async function apercuAnnonceVersion(sb: SupabaseClient): Promise<{ appareils: number; comptes: number }> {
+  const [r] = (verifier(await sb.rpc("admin_apercu_annonce_version")) ?? []) as { appareils: number; comptes: number }[];
+  return { appareils: Number(r?.appareils ?? 0), comptes: Number(r?.comptes ?? 0) };
+}
+
+/** Versions déjà annoncées, la plus récente d'abord. */
+export async function listerAnnoncesVersion(sb: SupabaseClient): Promise<AnnonceVersion[]> {
+  return verifier(await sb.rpc("admin_annonces_version")) ?? [];
+}
+
+/** Envoie la notification (une fois par version) ; renvoie le nombre d'appareils visés. */
+export async function annoncerVersion(sb: SupabaseClient, version: string, titre: string, corps: string): Promise<number> {
+  return Number(verifier(await sb.rpc("admin_annoncer_version", { p_version: version.trim(), p_titre: titre.trim(), p_corps: corps.trim() })));
+}
+
+/** Texte proposé pour l'annonce d'une version. */
+export function texteAnnonceVersion(version: string): { titre: string; corps: string } {
+  return {
+    titre: `FacturePlus ${version.trim()} est disponible`,
+    corps: "Une nouvelle version de l'application est sur l'App Store. Touchez pour la mettre à jour.",
+  };
+}

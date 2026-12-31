@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  csvUtilisateurs, definirAbonnement, finProposee, formaterMontant, FORMULES, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT,
+  annoncerVersion, apercuAnnonceVersion, csvUtilisateurs, listerAnnoncesVersion, texteAnnonceVersion, definirAbonnement, finProposee, formaterMontant, FORMULES, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT,
   LIBELLES_STATUTS_PAIEMENT, listerComptesSupprimes, listerPaiementsPlateforme, listerUtilisateursPlateforme, ORDRE_FORMULES,
   PLANS_ABONNEMENT, prolongerEssai, restaurerCompte, statistiquesPlateforme, TONS_ETATS_ACCES, type CompteSupprime, type EtatAcces,
   type FormuleAbonnement, type PlanAbonnement, type UtilisateurPlateforme,
@@ -9,7 +9,7 @@ import {
 import { useDeferredValue, useState } from "react";
 
 import {
-  Alerte, Badge, Bouton, Carte, Case, Champ, Chargement, EnTetePage, Indicateur, Info, Liste, Modale, Recherche, Segments, Tableau, Vide,
+  Alerte, Badge, Bouton, Carte, Case, Champ, Chargement, EnTetePage, Indicateur, Info, Liste, Modale, Recherche, Segments, Tableau, Vide, Zone,
 } from "@/components/ui";
 import { useDonnees, useEquipe } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
@@ -24,6 +24,7 @@ export default function Administration() {
   const r = useDeferredValue(recherche);
   const [choisi, setChoisi] = useState<UtilisateurPlateforme | null>(null);
   const [supprime, setSupprime] = useState<CompteSupprime | null>(null);
+  const [annonce, setAnnonce] = useState(false);
   const { donnees, erreur, recharger } = useDonnees(
     () => (estAdmin
       ? Promise.all([statistiquesPlateforme(supabase), listerUtilisateursPlateforme(supabase, r), listerPaiementsPlateforme(supabase),
@@ -48,7 +49,12 @@ export default function Administration() {
   return (
     <>
       <EnTetePage titre="Administration" description="Comptes, abonnements et paiements de la plateforme FacturePlus."
-        action={<Bouton variante="secondaire" icone="telecharger" onClick={exporter} disabled={!liste.length}>Exporter les comptes</Bouton>} />
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Bouton variante="secondaire" onClick={() => setAnnonce(true)}>Annoncer une version</Bouton>
+            <Bouton variante="secondaire" icone="telecharger" onClick={exporter} disabled={!liste.length}>Exporter les comptes</Bouton>
+          </div>
+        } />
       {erreur && <div className="mb-4"><Alerte>{erreur}</Alerte></div>}
 
       {stats && (
@@ -147,6 +153,9 @@ export default function Administration() {
 
       <Modale ouverte={!!choisi} titre={choisi?.entreprise || choisi?.email || "Compte"} onFermer={() => setChoisi(null)}>
         {choisi && <FicheCompte key={choisi.id} u={choisi} onFin={async () => { setChoisi(null); await recharger(); }} />}
+      </Modale>
+      <Modale ouverte={annonce} titre="Annoncer une nouvelle version" onFermer={() => setAnnonce(false)}>
+        {annonce && <FicheAnnonce />}
       </Modale>
       <Modale ouverte={!!supprime} titre={supprime?.boutiques || supprime?.email || "Compte supprimé"} onFermer={() => setSupprime(null)}>
         {supprime && <FicheSupprime key={supprime.id} c={supprime} onFin={recharger} />}
@@ -290,6 +299,71 @@ function FicheSupprime({ c, onFin }: { c: CompteSupprime; onFin: () => Promise<v
           <div>
             <Bouton chargement={encours} disabled={!email.trim()} onClick={restaurer}>Restaurer</Bouton>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Notification « nouvelle version » à tous les iPhone qui ont activé les notifications (toucher → App Store). */
+function FicheAnnonce() {
+  const { donnees, erreur: erreurChargement, recharger } = useDonnees(
+    () => Promise.all([apercuAnnonceVersion(supabase), listerAnnoncesVersion(supabase)]), [],
+  );
+  const [version, setVersion] = useState("");
+  const [titre, setTitre] = useState<string | null>(null);
+  const [corps, setCorps] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [succes, setSucces] = useState<string | null>(null);
+  const [encours, setEncours] = useState(false);
+
+  if (!donnees && !erreurChargement) return <Chargement />;
+  const [apercu, annonces] = donnees ?? [{ appareils: 0, comptes: 0 }, []];
+  const propose = texteAnnonceVersion(version || "x.y.z");
+  const t = titre ?? propose.titre;
+  const c = corps ?? propose.corps;
+  const versionValide = /^\d{1,3}(\.\d{1,3}){1,3}$/.test(version.trim());
+
+  async function envoyer() {
+    if (!window.confirm(`Envoyer « ${t} » à ${apercu.appareils} iPhone (${apercu.comptes} comptes) ? Impossible d'annuler.`)) return;
+    setEncours(true);
+    setErreur(null);
+    try {
+      const n = await annoncerVersion(supabase, version, t, c);
+      setSucces(`Notification envoyée à ${n} iPhone.`);
+      await recharger();
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+    setEncours(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {(erreur || erreurChargement) && <Alerte>{erreur ?? erreurChargement}</Alerte>}
+      {succes && <Alerte type="succes">{succes}</Alerte>}
+      <p className="text-sm text-muted">
+        Envoyée aux {apercu.appareils} iPhone ({apercu.comptes} comptes) qui ont activé les notifications. Toucher la
+        notification ouvre FacturePlus sur l&apos;App Store. Une version ne s&apos;annonce qu&apos;une fois.
+      </p>
+      {!succes && (
+        <>
+          <Champ libelle="Version publiée sur l'App Store" placeholder="1.0.4" value={version} onChange={(e) => setVersion(e.target.value)} />
+          <Champ libelle="Titre" maxLength={80} value={t} onChange={(e) => setTitre(e.target.value)} />
+          <Zone libelle="Texte" maxLength={200} value={c} onChange={(e) => setCorps(e.target.value)} />
+          <div>
+            <Bouton chargement={encours} disabled={!versionValide || !t.trim() || !c.trim() || !apercu.appareils} onClick={envoyer}>
+              Envoyer à {apercu.appareils} iPhone
+            </Bouton>
+          </div>
+        </>
+      )}
+      {annonces.length > 0 && (
+        <div>
+          <p className="mb-1 font-medium">Déjà annoncées</p>
+          {annonces.map((a) => (
+            <Info key={a.version} libelle={`${a.version} · ${date(a.annoncee_le)}`} valeur={`${a.appareils} iPhone`} />
+          ))}
         </div>
       )}
     </div>

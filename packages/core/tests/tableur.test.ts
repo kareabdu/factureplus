@@ -120,7 +120,7 @@ test("import : correspondance par référence, code-barres, nom", () => {
     ["Nom", "Référence", "Code-barres", "Prix de vente"],
     ["Riz nouveau nom", "RIZ-25", "", 18000],   // référence → p1
     ["", "", "611", ""],                         // code-barres → p1 (doublon)
-    ["huile", "", "", 1600],                     // nom (casse ignorée) → p2
+    ["huile", "", "", 1600],                     // p2 désactivé (sans « Actif = Non ») : nouveau produit
     ["Savon", "", "", 350],                      // deux « Savon » → ambigu
     ["Savon", "SAV-3", "", 350],                 // référence inconnue : nouveau produit
     ["", "INCONNU", "", 10],                     // introuvable sans nom
@@ -130,13 +130,14 @@ test("import : correspondance par référence, code-barres, nom", () => {
   assert.deepEqual(l[0].erreurs, []);
   assert.equal(l[1].produitId, "p1");
   assert.match(l[1].erreurs[0], /Produit « Riz » déjà présent ligne 2/);
-  assert.equal(l[2].produitId, "p2");
+  assert.equal(l[2].action, "creation");
+  assert.equal(l[2].produitId, null);
   assert.match(l[3].erreurs[0], /Plusieurs produits/);
   assert.equal(l[4].action, "creation");
   assert.deepEqual(l[4].erreurs, []);
   assert.match(l[5].erreurs[0], /introuvable/);
-  assert.deepEqual([a.creations, a.misesAJour, a.enErreur], [1, 2, 3]);
-  assert.deepEqual(lignesAEnvoyer(a).map((x) => [x.numero, x.produit_id]), [[2, "p1"], [4, "p2"], [6, null]]);
+  assert.deepEqual([a.creations, a.misesAJour, a.enErreur], [2, 1, 3]);
+  assert.deepEqual(lignesAEnvoyer(a).map((x) => [x.numero, x.produit_id]), [[2, "p1"], [4, null], [6, null]]);
 });
 
 test("import : erreurs de valeurs", () => {

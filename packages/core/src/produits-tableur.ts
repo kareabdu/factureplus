@@ -185,8 +185,6 @@ export interface LigneImportProduit {
   regroupeeAvec?: number;
   /** Produit existant mis à jour */
   produitId: string | null;
-  /** Produit désactivé retrouvé : la ligne le réactive (sauf colonne Actif = Non) */
-  reactivation?: boolean;
   /** Nom affiché dans l'aperçu (nom saisi ou nom du produit existant) */
   libelle: string;
   valeurs: ValeursImportProduit;
@@ -215,9 +213,9 @@ type ProduitExistant = Pick<Produit, "id" | "nom" | "reference" | "code_barres">
 /**
  * Analyse un tableau importé. La première ligne non vide contient les en-têtes.
  * Correspondance avec un produit existant : par référence, puis code-barres, puis nom
- * (le nom seul ne suffit pas si les deux ont une référence différente, ni s'il est porté par plusieurs produits ;
- * un produit actif passe avant un produit désactivé du même nom).
- * Un produit désactivé retrouvé est réactivé, sauf si la colonne « Actif » dit non.
+ * (le nom seul ne suffit pas si les deux ont une référence différente, ni s'il est porté par plusieurs produits).
+ * Un produit désactivé n'est retrouvé que par une ligne « Actif = Non » (réimport d'un export) : sinon la ligne crée
+ * un nouveau produit, sans l'historique de l'ancien, qui lui cède son code-barres et sa référence (`creer_produit`).
  */
 export function analyserImportProduits(
   tableau: Tableau, existants: readonly ProduitExistant[], emplacements: readonly EmplacementTableur[] = [],
@@ -264,10 +262,17 @@ export function analyserImportProduits(
     return { ...analyse, erreur: `Trop de lignes (${donnees.length}) : ${MAX_LIGNES_IMPORT} produits au plus par import.` };
   }
 
-  const parReference = new Map(existants.filter((p) => p.reference).map((p) => [p.reference!.trim(), p]));
-  const parCodeBarres = new Map(existants.filter((p) => p.code_barres).map((p) => [p.code_barres!.trim(), p]));
-  const parNom = new Map<string, ProduitExistant[]>();
-  for (const p of existants) parNom.set(cleNom(p.nom), [...(parNom.get(cleNom(p.nom)) ?? []), p]);
+  const index = (liste: readonly ProduitExistant[]) => {
+    const parNom = new Map<string, ProduitExistant[]>();
+    for (const p of liste) parNom.set(cleNom(p.nom), [...(parNom.get(cleNom(p.nom)) ?? []), p]);
+    return {
+      parReference: new Map(liste.filter((p) => p.reference).map((p) => [p.reference!.trim(), p])),
+      parCodeBarres: new Map(liste.filter((p) => p.code_barres).map((p) => [p.code_barres!.trim(), p])),
+      parNom,
+    };
+  };
+  const tousProduits = index(existants);
+  const produitsActifs = index(existants.filter((p) => p.actif !== false));
 
   const vus = { references: new Map<string, number>(), codes: new Map<string, number>(), produits: new Map<string, number>() };
   // Première ligne de chaque produit portant une colonne « Emplacement » (les suivantes y ajoutent leur stock)
@@ -330,15 +335,14 @@ export function analyserImportProduits(
       }
     }
 
-    // Rapprochement avec un produit existant
+    // Rapprochement avec un produit existant (désactivé seulement pour une ligne « Actif = Non »)
+    const { parReference, parCodeBarres, parNom } = valeurs.actif === false ? tousProduits : produitsActifs;
     let existant: ProduitExistant | undefined;
     if (valeurs.reference) existant = parReference.get(valeurs.reference);
     if (!existant && valeurs.code_barres) existant = parCodeBarres.get(valeurs.code_barres);
     if (!existant && valeurs.nom) {
-      const tous = (parNom.get(cleNom(valeurs.nom)) ?? [])
+      const homonymes = (parNom.get(cleNom(valeurs.nom)) ?? [])
         .filter((p) => !valeurs.reference || !p.reference);
-      const actifs = tous.filter((p) => p.actif !== false);
-      const homonymes = actifs.length ? actifs : tous;
       if (homonymes.length > 1) {
         erreurs.push(`Plusieurs produits s'appellent « ${valeurs.nom} » : indiquez leur référence`);
       } else existant = homonymes[0];
@@ -348,9 +352,6 @@ export function analyserImportProduits(
         ? "Produit introuvable : indiquez son nom pour le créer"
         : "Nom obligatoire");
     }
-    // Produit désactivé ressaisi : réactivé (sauf « Actif = Non » dans le fichier)
-    const reactivation = existant?.actif === false && valeurs.actif === undefined;
-    if (reactivation) valeurs.actif = true;
     // Code-barres déjà porté par un autre produit
     if (valeurs.code_barres) {
       const autre = parCodeBarres.get(valeurs.code_barres);
@@ -406,7 +407,6 @@ export function analyserImportProduits(
       numero,
       action: existant ? "mise_a_jour" : "creation",
       produitId: existant?.id ?? null,
-      ...(reactivation ? { reactivation: true } : {}),
       libelle: valeurs.nom ?? existant?.nom ?? valeurs.reference ?? valeurs.code_barres ?? "",
       valeurs,
       erreurs,

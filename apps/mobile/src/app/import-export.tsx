@@ -193,8 +193,7 @@ export default function ImportExport() {
               ) : (
                 <LigneListe key={l.numero} titre={`L${l.numero} · ${l.libelle}`}
                   badge={l.action === 'creation' ? <Badge libelle="Nouveau" ton="succes" />
-                    : l.action === 'regroupee' ? <Badge libelle={`Avec L${l.regroupeeAvec}`} />
-                    : <Badge libelle={l.reactivation ? 'Réactivé' : 'Mise à jour'} ton="info" />} />
+                    : l.action === 'regroupee' ? <Badge libelle={`Avec L${l.regroupeeAvec}`} /> : <Badge libelle="Mise à jour" ton="info" />} />
               ))}
               {lignes.length > 200 && (
                 <ThemedText type="small" themeColor="textSecondary">{`… et ${lignes.length - 200} autres lignes`}</ThemedText>

@@ -79,6 +79,14 @@ export default function Vendre() {
   }, [produits.donnees, recherche]);
 
   const quantiteDispo = (p: Produit) => stocks.donnees?.get(p.id) ?? (stocks.donnees ? 0 : p.quantite);
+  /** Stock négatif refusé : produits du panier demandés au-delà du stock, signalés sur leur ligne avant l'encaissement. */
+  const manques = new Map<string, { dispo: number; unite: string }>();
+  if (parametres?.autoriser_stock_negatif === false) {
+    for (const [id, q] of dansPanier) {
+      const p = (produits.donnees ?? []).find((x) => x.id === id);
+      if (p && q > quantiteDispo(p)) manques.set(id, { dispo: quantiteDispo(p), unite: p.unite });
+    }
+  }
 
   function ajouter(p: Produit) {
     setPanier((pa) => ajouterAuPanier(pa, ligneDepuisProduitCaisse(p)));
@@ -224,13 +232,20 @@ export default function Vendre() {
               <p className="py-6 text-center text-sm text-muted">Touchez un produit ou scannez son code-barres.</p>
             ) : (
               <ul ref={lignesPanier} className="-mx-1 mb-4 max-h-[40vh] divide-y divide-border overflow-y-auto">
-                {panier.map((l, i) => (
+                {panier.map((l, i) => {
+                  const manque = l.produit_id ? manques.get(l.produit_id) : undefined;
+                  return (
                   <li key={`${l.produit_id ?? l.designation}-${i}`} data-produit={l.produit_id ?? undefined}
                     className={`flex items-center gap-2 rounded-lg px-1 py-2.5 transition-colors duration-500 ${l.produit_id && l.produit_id === misEnAvant?.produitId
-                      ? "bg-primary-soft ring-2 ring-inset ring-primary" : ""}`}>
+                      ? "bg-primary-soft ring-2 ring-inset ring-primary" : manque ? "bg-danger-soft" : ""}`}>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{l.designation}</p>
                       <p className="text-xs text-muted">{m(l.prix_unitaire)}{l.unite ? ` / ${l.unite}` : ""}</p>
+                      {manque && (
+                        <p className="text-xs font-semibold text-danger">
+                          Stock insuffisant : {formaterQuantite(manque.dispo)} {manque.unite} disponible{manque.dispo > 1 ? "s" : ""}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
                       <BoutonQuantite libelle="Retirer un" onClick={() => setPanier((pa) => changerQuantite(pa, i, -1))}>−</BoutonQuantite>
@@ -243,7 +258,8 @@ export default function Vendre() {
                     </div>
                     <span className="chiffre montant w-24 text-right text-sm font-medium">{m(Math.round(l.prix_unitaire * l.quantite))}</span>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
 

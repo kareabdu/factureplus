@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { BandeauAbonnement } from '@/components/bandeau-abonnement';
 import { ChoixEmplacement } from '@/components/emplacements';
 import { Icone } from '@/components/icone';
 import { ChampRemise } from '@/components/remise';
@@ -28,7 +29,7 @@ import { ecrireLargeurTicket, imprimerTicket, lireLargeurTicket, partagerTicket 
 
 /** Vente au comptoir : produits touchés ou scannés, encaissement, monnaie et ticket de caisse en une étape. */
 export default function Vendre() {
-  const { equipeId, parametres, emplacements, multiEmplacements, emplacementCourant, choisirEmplacementCourant } = useEquipe();
+  const { equipeId, parametres, emplacements, multiEmplacements, emplacementCourant, choisirEmplacementCourant, abonnement, peut } = useEquipe();
   const theme = useTheme();
   const symbole = parametres?.symbole_devise ?? 'FCFA';
   const m = (v: number) => formaterMontant(v, symbole);
@@ -97,6 +98,20 @@ export default function Vendre() {
   }, [liste]);
 
   const quantiteDispo = (p: Produit) => stocks.donnees?.get(p.id) ?? (stocks.donnees ? 0 : p.quantite);
+  /** Stock négatif refusé : produits du panier demandés au-delà du stock, signalés sur leur ligne avant l'encaissement. */
+  const manques = useMemo(() => {
+    const r = new Map<string, { dispo: number; unite: string }>();
+    if (parametres?.autoriser_stock_negatif !== false) return r;
+    for (const [id, q] of dansPanier) {
+      const p = (produits.donnees ?? []).find((x) => x.id === id);
+      if (!p) continue;
+      const dispo = quantiteDispo(p);
+      if (q > dispo) r.set(id, { dispo, unite: p.unite });
+    }
+    return r;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parametres?.autoriser_stock_negatif, dansPanier, produits.donnees, stocks.donnees]);
+  const accesExpire = abonnement?.etat === 'expire';
 
   function ajouter(p: Produit) {
     setPanier((pa) => ajouterAuPanier(pa, ligneDepuisProduitCaisse(p)));
@@ -227,9 +242,15 @@ export default function Vendre() {
 
   return (
     <Ecran enTete pied={
-      <Bouton titre={panier.length ? (mode === 'credit' ? `Valider à crédit · ${m(totaux.total)}` : `Encaisser ${m(encaisse)}`) : 'Panier vide'}
-        icone="paiement" chargement={occupe === 'encaisser'} desactive={!panier.length} onPress={() => void encaisser()} />
+      // Avertissement (stock insuffisant, accès expiré, montant reçu…) collé au-dessus du bouton, toujours visible
+      <View style={styles.pied}>
+        {erreur && <Avertissement texte={erreur} onFermer={() => setErreur(null)} />}
+        <Bouton titre={panier.length ? (mode === 'credit' ? `Valider à crédit · ${m(totaux.total)}` : `Encaisser ${m(encaisse)}`) : 'Panier vide'}
+          icone="paiement" chargement={occupe === 'encaisser'} desactive={!panier.length} onPress={() => void encaisser()} />
+      </View>
     }>
+      {/* Accès expiré : dit dès l'ouverture de l'écran, avant de remplir le panier */}
+      {accesExpire && (peut('abonnement') ? <BandeauAbonnement /> : <Alerte>Votre accès a expiré : vos données sont en lecture seule.</Alerte>)}
       <ChoixEmplacement libelle="Vendre depuis" valeur={emplacement} onChange={changerEmplacement} />
       <Recherche valeur={recherche} onChange={setRecherche} placeholder="Rechercher un produit"
         onScanner={() => { setScanOuvert((o) => !o); setErreur(null); }} />
@@ -284,13 +305,20 @@ export default function Vendre() {
         {panier.length === 0 && <ThemedText type="small" themeColor="textSecondary">Touchez un produit ou scannez son code-barres.</ThemedText>}
         {panier.map((l, i) => {
           const enAvant = !!l.produit_id && l.produit_id === misEnAvant?.produitId;
+          const manque = l.produit_id ? manques.get(l.produit_id) : undefined;
           return (
             <View key={`${l.produit_id ?? l.designation}-${i}`} style={[styles.ligne, enAvant
               ? { backgroundColor: theme.primarySoft, borderColor: theme.primary, borderWidth: 2 }
+              : manque ? { backgroundColor: theme.dangerSoft, borderColor: theme.danger, borderWidth: 1 }
               : { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
               <Pressable style={{ flex: 1, gap: 2 }} onPress={() => void modifierLigne(i)} accessibilityRole="button">
                 <ThemedText type="smallBold" numberOfLines={1}>{l.designation}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">{m(l.prix_unitaire)} · {m(Math.round(l.prix_unitaire * l.quantite))}</ThemedText>
+                {manque && (
+                  <ThemedText type="smallBold" style={{ color: theme.danger, fontSize: 13 }}>
+                    Stock insuffisant : {formaterQuantite(manque.dispo)} {manque.unite} disponible{manque.dispo > 1 ? 's' : ''}
+                  </ThemedText>
+                )}
               </Pressable>
               <BoutonQuantite icone="retirer" libelle="Retirer un" onPress={() => setPanier((pa) => changerQuantite(pa, i, -1))} />
               <ThemedText type="smallBold" style={{ minWidth: 32, textAlign: 'center', color: enAvant ? theme.primary : undefined }}>
@@ -341,14 +369,26 @@ export default function Vendre() {
           <ChoixCompte mode={mode} valeur={compte} onChange={setCompte} libelle="Compte encaissé" />
           <Champ libelle={mode === 'credit' ? 'Client (recommandé pour un crédit)' : 'Client (facultatif)'} value={client}
             onChangeText={setClient} placeholder="Client de passage" />
-          {erreur && <Alerte>{erreur}</Alerte>}
         </>
       )}
-      {panier.length === 0 && erreur && <Alerte>{erreur}</Alerte>}
       {panier.length === 0 && produits.donnees?.length === 0 && (
         <LigneListe icone="produits" titre="Ajouter des produits" onPress={() => router.push('/produit/editer')} />
       )}
     </Ecran>
+  );
+}
+
+/** Message d'avertissement bien en vue, juste au-dessus du bouton d'encaissement. */
+function Avertissement({ texte, onFermer }: { texte: string; onFermer: () => void }) {
+  const theme = useTheme();
+  return (
+    <View accessibilityRole="alert" style={[styles.avertissement, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}>
+      <Icone nom="alerte" taille={20} couleur={theme.danger} />
+      <ThemedText type="smallBold" style={{ flex: 1, color: theme.danger }}>{texte}</ThemedText>
+      <Pressable onPress={onFermer} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fermer le message">
+        <Icone nom="fermer" taille={16} couleur={theme.danger} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -372,6 +412,8 @@ function LigneTotal({ libelle, valeur, fort = false }: { libelle: string; valeur
 }
 
 const styles = StyleSheet.create({
+  pied: { flex: 1, gap: Spacing.two },
+  avertissement: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + Spacing.one, borderRadius: Rayons.moyen, borderWidth: 1 },
   bandeau: { gap: Spacing.two, paddingRight: Spacing.two },
   colonne: { gap: Spacing.two },
   tuile: { width: 150, gap: 1, paddingHorizontal: Spacing.two + Spacing.one, paddingVertical: Spacing.two, borderRadius: Rayons.grand, borderWidth: StyleSheet.hairlineWidth },

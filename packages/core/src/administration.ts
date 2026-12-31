@@ -168,6 +168,6 @@ export async function annoncerVersion(sb: SupabaseClient, version: string, titre
 export function texteAnnonceVersion(version: string): { titre: string; corps: string } {
   return {
     titre: `FacturePlus ${version.trim()} est disponible`,
-    corps: "Une nouvelle version de l'application est sur l'App Store. Touchez pour la mettre à jour.",
+    corps: "Une nouvelle version est disponible. Touchez pour mettre à jour.",
   };
 }

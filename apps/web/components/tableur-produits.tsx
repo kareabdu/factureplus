@@ -218,7 +218,8 @@ export function ImportProduits({ equipeId, onImporte }: { equipeId: string; onIm
                           </td>
                           <td className="px-2 py-2 text-right align-top">
                             {!l.erreurs.length && (l.action === "creation" ? <Badge ton="succes">Nouveau</Badge>
-                              : l.action === "regroupee" ? <Badge>Avec L{l.regroupeeAvec}</Badge> : <Badge ton="info">Mise à jour</Badge>)}
+                              : l.action === "regroupee" ? <Badge>Avec L{l.regroupeeAvec}</Badge>
+                              : l.reactivation ? <Badge ton="info">Réactivé</Badge> : <Badge ton="info">Mise à jour</Badge>)}
                           </td>
                         </tr>
                       ))}

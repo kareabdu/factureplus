@@ -185,6 +185,8 @@ export interface LigneImportProduit {
   regroupeeAvec?: number;
   /** Produit existant mis à jour */
   produitId: string | null;
+  /** Produit désactivé retrouvé : la ligne le réactive (sauf colonne Actif = Non) */
+  reactivation?: boolean;
   /** Nom affiché dans l'aperçu (nom saisi ou nom du produit existant) */
   libelle: string;
   valeurs: ValeursImportProduit;
@@ -208,12 +210,14 @@ export interface AnalyseImportProduits {
   enErreur: number;
 }
 
-type ProduitExistant = Pick<Produit, "id" | "nom" | "reference" | "code_barres">;
+type ProduitExistant = Pick<Produit, "id" | "nom" | "reference" | "code_barres"> & { actif?: boolean };
 
 /**
  * Analyse un tableau importé. La première ligne non vide contient les en-têtes.
  * Correspondance avec un produit existant : par référence, puis code-barres, puis nom
- * (le nom seul ne suffit pas si les deux ont une référence différente, ni s'il est porté par plusieurs produits).
+ * (le nom seul ne suffit pas si les deux ont une référence différente, ni s'il est porté par plusieurs produits ;
+ * un produit actif passe avant un produit désactivé du même nom).
+ * Un produit désactivé retrouvé est réactivé, sauf si la colonne « Actif » dit non.
  */
 export function analyserImportProduits(
   tableau: Tableau, existants: readonly ProduitExistant[], emplacements: readonly EmplacementTableur[] = [],
@@ -331,8 +335,10 @@ export function analyserImportProduits(
     if (valeurs.reference) existant = parReference.get(valeurs.reference);
     if (!existant && valeurs.code_barres) existant = parCodeBarres.get(valeurs.code_barres);
     if (!existant && valeurs.nom) {
-      const homonymes = (parNom.get(cleNom(valeurs.nom)) ?? [])
+      const tous = (parNom.get(cleNom(valeurs.nom)) ?? [])
         .filter((p) => !valeurs.reference || !p.reference);
+      const actifs = tous.filter((p) => p.actif !== false);
+      const homonymes = actifs.length ? actifs : tous;
       if (homonymes.length > 1) {
         erreurs.push(`Plusieurs produits s'appellent « ${valeurs.nom} » : indiquez leur référence`);
       } else existant = homonymes[0];
@@ -342,6 +348,9 @@ export function analyserImportProduits(
         ? "Produit introuvable : indiquez son nom pour le créer"
         : "Nom obligatoire");
     }
+    // Produit désactivé ressaisi : réactivé (sauf « Actif = Non » dans le fichier)
+    const reactivation = existant?.actif === false && valeurs.actif === undefined;
+    if (reactivation) valeurs.actif = true;
     // Code-barres déjà porté par un autre produit
     if (valeurs.code_barres) {
       const autre = parCodeBarres.get(valeurs.code_barres);
@@ -397,6 +406,7 @@ export function analyserImportProduits(
       numero,
       action: existant ? "mise_a_jour" : "creation",
       produitId: existant?.id ?? null,
+      ...(reactivation ? { reactivation: true } : {}),
       libelle: valeurs.nom ?? existant?.nom ?? valeurs.reference ?? valeurs.code_barres ?? "",
       valeurs,
       erreurs,

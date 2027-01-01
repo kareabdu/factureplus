@@ -36,9 +36,36 @@ export function OPTIONS(req: Request) {
   return new Response(null, { status: 204, headers: { ...entetesCors(req), "Access-Control-Allow-Methods": "POST, OPTIONS" } });
 }
 
+/**
+ * Chromium est décompressé dans /tmp au premier appel de l'instance. Avec Fluid compute, plusieurs requêtes
+ * partagent la même instance : sans ce partage, une deuxième requête voyait /tmp/chromium déjà présent mais
+ * encore en cours d'écriture, et le lancement échouait (« spawn ETXTBSY »). Une seule décompression par
+ * instance, attendue par toutes les requêtes ; oubliée en cas d'échec pour être retentée.
+ */
+let cheminChromium: Promise<string> | null = null;
+
+function executableChromium(): Promise<string> {
+  cheminChromium ??= chromium.executablePath().catch((e) => {
+    cheminChromium = null;
+    throw e;
+  });
+  return cheminChromium;
+}
+
+const attendre = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
 async function ouvrirNavigateur(): Promise<Browser> {
   if (process.env.VERCEL) {
-    return puppeteer.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true });
+    const executablePath = await executableChromium();
+    // Filet de sécurité : fichier encore occupé (autre processus de l'instance) → nouvel essai après une pause
+    for (let essai = 1; ; essai++) {
+      try {
+        return await puppeteer.launch({ args: chromium.args, executablePath, headless: true });
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ETXTBSY" || essai >= 3) throw e;
+        await attendre(500 * essai);
+      }
+    }
   }
   // En local : Chrome installé (CHROME_PATH pour un autre emplacement)
   return puppeteer.launch({

@@ -139,6 +139,16 @@ export function liensOuverturePaiement(
 }
 
 /**
+ * Période proposée d'office sur la page Abonnement : celle du dernier paiement réussi (renouvellement en un geste),
+ * sinon le mensuel, choisi par la grande majorité des abonnés et affiché d'office sur la page d'accueil du site.
+ */
+export function planParDefaut(paiements: Pick<PaiementAbonnement, "statut" | "plan" | "created_at" | "paye_le">[]): PlanAbonnement {
+  const payes = paiements.filter((p) => p.statut === "paye")
+    .sort((a, b) => new Date(b.paye_le ?? b.created_at).getTime() - new Date(a.paye_le ?? a.created_at).getTime());
+  return payes[0]?.plan ?? "mensuel";
+}
+
+/**
  * Paiements d'abonnement à signaler au pixel Meta (événement Subscribe) : confirmés depuis moins de 3 jours et pas
  * encore signalés sur cet appareil (identifiants déjà envoyés dans `deja`).
  */

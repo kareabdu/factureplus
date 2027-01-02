@@ -1,6 +1,6 @@
 import {
   FORMULES, formaterMontant, lancerPaiementAbonnement, ORDRE_FORMULES, type FormuleAbonnement, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
-  LIBELLES_STATUTS_PAIEMENT, listerMesPaiements, MOYENS_PAIEMENT_ABONNEMENT, paiementEnCours, PLANS_ABONNEMENT,
+  LIBELLES_STATUTS_PAIEMENT, listerMesPaiements, MOYENS_PAIEMENT_ABONNEMENT, paiementEnCours, planParDefaut, PLANS_ABONNEMENT,
   verifierPaiementAbonnement, type MoyenPaiementAbonnement, type PlanAbonnement,
 } from '@factureplus/core';
 import { useDonnees } from '@factureplus/core/react';
@@ -39,13 +39,14 @@ export default function Abonnement() {
   const { profil, abonnement, rafraichir } = useEquipe();
   const [formule, setFormule] = useState<FormuleAbonnement | null>(null);
   const theme = useTheme();
-  const [plan, setPlan] = useState<PlanAbonnement>('annuel');
-  const [moyen, setMoyen] = useState<MoyenPaiementAbonnement>('wave');
+  // Période choisie ; sinon celle du dernier paiement réussi (renouvellement en un geste), ou le mensuel
+  const [planChoisi, setPlan] = useState<PlanAbonnement | null>(null);
+  // Moyen du paiement en cours de lancement (un bouton par moyen : choisir et payer en un seul geste)
+  const [moyenLance, setMoyenLance] = useState<MoyenPaiementAbonnement | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'succes' | 'erreur' | 'info'; texte: string } | null>(
     retour === 'annule' ? { type: 'info', texte: 'Paiement annulé. Vous pouvez réessayer.' } : null,
   );
-  const [chargement, setChargement] = useState(false);
   const { donnees: paiements, recharger } = useDonnees(() => listerMesPaiements(supabase, userId!), [userId]);
   const enCours = paiementEnCours(paiements ?? []);
   // Pixel Meta (version navigateur seulement) : abonnement payé
@@ -95,10 +96,12 @@ export default function Abonnement() {
   if (!profil || !abonnement || !paiements) return <ChargementPlein />;
   // Formule choisie, sinon celle en cours
   const formuleChoisie: FormuleAbonnement = formule ?? profil.abonnement_formule ?? 'solo';
+  const plan: PlanAbonnement = planChoisi ?? planParDefaut(paiements);
 
-  async function payer() {
+  async function payer(moyen: MoyenPaiementAbonnement) {
+    if (moyenLance) return;
     setMessage(null);
-    setChargement(true);
+    setMoyenLance(moyen);
     try {
       // Navigateur : retour sur le site après le paiement (l'app native revient par factureplus://)
       const r = await lancerPaiementAbonnement(supabase, { plan, formule: formuleChoisie, moyen, retour: Platform.OS === 'web' ? window.location.origin : undefined });
@@ -125,7 +128,7 @@ export default function Abonnement() {
     } catch (e) {
       setMessage({ type: 'erreur', texte: (e as Error).message });
     } finally {
-      setChargement(false);
+      setMoyenLance(null);
     }
   }
 
@@ -197,28 +200,28 @@ export default function Abonnement() {
               </Pressable>
             );
           })}
-          <ThemedText type="small" themeColor="textSecondary">
-            Tout inclus dans chaque formule ; seuls changent le nombre d'utilisateurs (vous compris) et de boutiques ou dépôts. Un changement de formule s'applique dès le paiement.
-          </ThemedText>
-          <ThemedText type="smallBold">Payer avec</ThemedText>
-          <View style={{ flexDirection: 'row', gap: Spacing.two }} accessibilityRole="radiogroup">
+          <ThemedText type="smallBold">Payer {formaterMontant(FORMULES[formuleChoisie].prix[plan])} avec</ThemedText>
+          <View style={{ flexDirection: 'row', gap: Spacing.two }}>
             {MOYENS_PAIEMENT_ABONNEMENT.map((x) => {
-              const choisi = moyen === x.code;
+              const lance = moyenLance === x.code;
               return (
-                <Pressable key={x.code} onPress={() => setMoyen(x.code)} accessibilityRole="radio" accessibilityState={{ selected: choisi }}
-                  accessibilityLabel={x.libelle}
-                  style={{
+                <Pressable key={x.code} onPress={() => void payer(x.code)} disabled={!!moyenLance} accessibilityRole="button"
+                  accessibilityLabel={`Payer ${formaterMontant(FORMULES[formuleChoisie].prix[plan])} avec ${x.libelle}`}
+                  accessibilityState={{ busy: lance, disabled: !!moyenLance }}
+                  style={({ pressed }) => ({
                     flex: 1, alignItems: 'center', gap: Spacing.one, paddingVertical: Spacing.three, borderRadius: Rayons.moyen,
-                    borderWidth: choisi ? 2 : 1, borderColor: choisi ? theme.primary : theme.border,
-                    backgroundColor: choisi ? theme.primarySoft : theme.backgroundElement,
-                  }}>
+                    borderWidth: 2, borderColor: theme.primary, backgroundColor: theme.primarySoft,
+                    opacity: pressed || (moyenLance && !lance) ? 0.6 : 1,
+                  })}>
                   <Image source={LOGOS_PAIEMENT[x.code]} style={{ width: 36, height: 36, borderRadius: 9 }} contentFit="cover" />
-                  <ThemedText type="smallBold" style={{ color: choisi ? theme.primary : theme.text }}>{x.libelle}</ThemedText>
+                  <ThemedText type="smallBold" style={{ color: theme.primary }}>{lance ? 'Ouverture…' : x.libelle}</ThemedText>
                 </Pressable>
               );
             })}
           </View>
-          <Bouton titre={`Payer ${formaterMontant(FORMULES[formuleChoisie].prix[plan])}`} icone="paiement" onPress={payer} chargement={chargement} />
+          <ThemedText type="small" themeColor="textSecondary">
+            Tout inclus dans chaque formule ; seuls changent le nombre d'utilisateurs (vous compris) et de boutiques ou dépôts. Un changement de formule s'applique dès le paiement.
+          </ThemedText>
         </Section>
       )}
 

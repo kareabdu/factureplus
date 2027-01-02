@@ -2,7 +2,7 @@
 
 import {
   chargerSieges, FORMULES, formaterMontant, formulePour, lancerPaiementAbonnement, ORDRE_FORMULES, type FormuleAbonnement, LIBELLES_ETATS_ACCES, LIBELLES_MOYENS_ABONNEMENT, liensOuverturePaiement,
-  LIBELLES_STATUTS_PAIEMENT, listerMesPaiements, MOYENS_PAIEMENT_ABONNEMENT, paiementEnCours, PLANS_ABONNEMENT,
+  LIBELLES_STATUTS_PAIEMENT, listerMesPaiements, MOYENS_PAIEMENT_ABONNEMENT, paiementEnCours, planParDefaut, PLANS_ABONNEMENT,
   TONS_ETATS_ACCES, verifierPaiementAbonnement, type MoyenPaiementAbonnement, type PlanAbonnement,
 } from "@factureplus/core";
 import Image from "next/image";
@@ -29,14 +29,15 @@ function Abonnement() {
   // Formule selon le nombre d'utilisateurs : employés de la boutique du propriétaire
   const infoEquipe = useDonnees(async () => (role === "proprietaire" ? chargerSieges(supabase, equipeId) : null), [equipeId, role]);
   const [formuleChoisie, setFormule] = useState<FormuleAbonnement | null>(null);
-  const [plan, setPlan] = useState<PlanAbonnement>("annuel");
-  const [moyen, setMoyen] = useState<MoyenPaiementAbonnement>("wave");
+  // Période choisie ; sinon celle du dernier paiement réussi (renouvellement en un geste), ou le mensuel
+  const [planChoisi, setPlan] = useState<PlanAbonnement | null>(null);
+  // Moyen du paiement en cours de lancement (un bouton par moyen : choisir et payer en un seul geste)
+  const [moyenLance, setMoyenLance] = useState<MoyenPaiementAbonnement | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [lienAppli, setLienAppli] = useState<string | null>(null);
   const [message, setMessage] = useState<Message | null>(
     retour === "annule" ? { type: "info", texte: "Paiement annulé. Vous pouvez réessayer." } : null,
   );
-  const [chargement, setChargement] = useState(false);
   const { donnees: paiements, recharger } = useDonnees(() => listerMesPaiements(supabase, userId!), [userId]);
   const enCours = paiementEnCours(paiements ?? []);
   // Pixel Meta : abonnement payé (une fois par paiement, si le visiteur a accepté la mesure)
@@ -73,6 +74,13 @@ function Abonnement() {
     return () => clearTimeout(t);
   }, [retour, verifier, router]);
 
+  // Retour arrière depuis la page de paiement (page restituée par le navigateur) : boutons de paiement de nouveau actifs
+  useEffect(() => {
+    const reprise = (e: PageTransitionEvent) => { if (e.persisted) setMoyenLance(null); };
+    window.addEventListener("pageshow", reprise);
+    return () => window.removeEventListener("pageshow", reprise);
+  }, []);
+
   // Paiement en attente : vérification régulière
   useEffect(() => {
     if (!enCours) return;
@@ -88,9 +96,12 @@ function Abonnement() {
   const formule: FormuleAbonnement = formuleChoisie
     ?? (actuelle && ORDRE_FORMULES.indexOf(actuelle) >= ORDRE_FORMULES.indexOf(formulePour(employes)) ? actuelle : formulePour(employes));
 
-  async function payer() {
+  const plan: PlanAbonnement = planChoisi ?? planParDefaut(paiements);
+
+  async function payer(moyen: MoyenPaiementAbonnement) {
+    if (moyenLance) return;
     setMessage(null);
-    setChargement(true);
+    setMoyenLance(moyen);
     try {
       const r = await lancerPaiementAbonnement(supabase, {
         plan, formule, moyen, retour: window.location.origin,
@@ -108,7 +119,7 @@ function Abonnement() {
           // Lien d'application : la page reste affichée (repli QR code si l'application n'est pas installée)
           if (r.qr_code) setQr(r.qr_code);
           setMessage({ type: "info", texte: "Terminez le paiement dans Max It, puis revenez ici : l'abonnement s'activera automatiquement." });
-          setChargement(false);
+          setMoyenLance(null);
         }
         return;
       }
@@ -121,7 +132,7 @@ function Abonnement() {
     } catch (e) {
       setMessage({ type: "erreur", texte: (e as Error).message });
     }
-    setChargement(false);
+    setMoyenLance(null);
   }
 
   const finTexte = abonnement.fin?.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
@@ -207,31 +218,29 @@ function Abonnement() {
                 );
               })}
             </div>
+            <div className="mt-5 flex flex-col gap-1.5">
+              <span className="text-sm font-medium">
+                Payer {formaterMontant(FORMULES[formule].prix[plan])} · {FORMULES[formule].libelle} {PLANS_ABONNEMENT[plan].libelle.toLowerCase()} avec
+              </span>
+              <div className="grid max-w-sm grid-cols-2 gap-3">
+                {MOYENS_PAIEMENT_ABONNEMENT.map((x) => {
+                  const lance = moyenLance === x.code;
+                  return (
+                    <button key={x.code} type="button" onClick={() => void payer(x.code)} disabled={!!moyenLance} aria-busy={lance}
+                      aria-label={`Payer ${formaterMontant(FORMULES[formule].prix[plan])} avec ${x.libelle}`}
+                      className="flex flex-col items-center gap-1.5 rounded-xl border-2 border-primary bg-primary-soft py-3 text-sm font-medium text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-60">
+                      {lance ? <span className="size-9 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                        : <Image src={`/paiement/${x.code === "wave" ? "wave" : "maxit"}.png`} alt="" width={36} height={36} className="size-9 rounded-lg" />}
+                      {x.libelle}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <p className="mt-3 text-sm text-muted">
               Tout inclus dans chaque formule ; seuls changent le nombre d&apos;utilisateurs (vous compris) et de boutiques ou dépôts.
               {actuelle ? " Un changement de formule s'applique dès le paiement ; les jours déjà payés s'ajoutent à la fin." : ""}
             </p>
-            <div className="mt-5 flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">Payer avec</span>
-                <div role="radiogroup" aria-label="Moyen de paiement" className="grid max-w-sm grid-cols-2 gap-3">
-                  {MOYENS_PAIEMENT_ABONNEMENT.map((x) => {
-                    const choisi = moyen === x.code;
-                    return (
-                      <button key={x.code} type="button" role="radio" aria-checked={choisi} onClick={() => setMoyen(x.code)}
-                        className={`flex flex-col items-center gap-1.5 rounded-xl border py-3 text-sm font-medium transition-colors ${
-                          choisi ? "border-primary bg-primary-soft text-primary ring-1 ring-primary" : "border-border hover:border-primary/40"}`}>
-                        <Image src={`/paiement/${x.code === "wave" ? "wave" : "maxit"}.png`} alt="" width={36} height={36} className="size-9 rounded-lg" />
-                        {x.libelle}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div><Bouton onClick={() => void payer()} chargement={chargement}>
-                Payer {formaterMontant(FORMULES[formule].prix[plan])} · {FORMULES[formule].libelle} {PLANS_ABONNEMENT[plan].libelle.toLowerCase()}
-              </Bouton></div>
-            </div>
           </Carte>
         )}
       </div>

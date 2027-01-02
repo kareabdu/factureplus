@@ -6,6 +6,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { CLAVIER_NATIF, ChargementPlein } from '@/components/ui';
+import { useRetourApresConnexion } from '@/lib/apres-connexion';
 import { Fournisseurs, useEquipe, useSession } from '@/lib/espace';
 import { useLienRecuperation } from '@/lib/lien-recuperation';
 import { useNotificationsStock } from '@/lib/notifications';
@@ -66,6 +67,7 @@ function Navigation() {
   const accesEspace = connecte && !reinitialisation;
   const pret = accesEspace && !!equipe;
   useLienRecuperation();
+  useRetourApresConnexion(pret);
   useNotificationsStock(pret, equipe?.id ?? null, userId);
 
   if (chargementSession || (connecte && chargement && !erreur)) return <ChargementPlein />;

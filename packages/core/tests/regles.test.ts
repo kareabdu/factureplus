@@ -321,3 +321,14 @@ test("PDF : lignes d'un même produit fusionnées", async () => {
   assert.equal(f.reduce((s, l) => s + (l.total ?? 0), 0), lignes.reduce((s, l) => s + l.total, 0));
   assert.equal(fusionnerLignesProduit([{ ...riz, quantite: 0.1 }, { ...riz, quantite: 0.2 }])[0].quantite, 0.3);
 });
+
+test("période proposée d'office sur la page Abonnement", async () => {
+  const { planParDefaut } = await import("../src/regles-abonnement.ts");
+  assert.equal(planParDefaut([]), "mensuel");
+  assert.equal(planParDefaut([{ statut: "echoue", plan: "annuel", created_at: "2026-12-01T10:00:00Z", paye_le: null }]), "mensuel");
+  assert.equal(planParDefaut([
+    { statut: "paye", plan: "mensuel", created_at: "2026-10-01T10:00:00Z", paye_le: "2026-10-01T10:00:10Z" },
+    { statut: "paye", plan: "annuel", created_at: "2026-12-01T10:00:00Z", paye_le: "2026-12-01T10:00:10Z" },
+    { statut: "en_attente", plan: "mensuel", created_at: "2026-12-20T10:00:00Z", paye_le: null },
+  ]), "annuel");
+});

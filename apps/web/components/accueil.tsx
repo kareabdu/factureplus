@@ -9,6 +9,7 @@ import { BadgeAppStore } from "@/components/badge-app-store";
 import { Icone, type NomIcone } from "@/components/icones";
 import { PixelMeta } from "@/components/pixel-meta";
 import { Chargement, LienBouton } from "@/components/ui";
+import { destinationApresConnexion } from "@/lib/apres-connexion";
 import { useSession } from "@/lib/espace";
 import { FAQ_ACCUEIL, PAGES_VITRINE } from "@/lib/referencement";
 
@@ -114,7 +115,8 @@ export function Accueil() {
   const [periode, setPeriode] = useState<PlanAbonnement>("mensuel");
 
   useEffect(() => {
-    if (!chargement && session) router.replace("/tableau-de-bord");
+    // Retour de la connexion Google (qui revient sur l'accueil) : page demandée avant, sinon le tableau de bord
+    if (!chargement && session) router.replace(destinationApresConnexion());
   }, [chargement, session, router]);
 
   if (session) return <Chargement />;

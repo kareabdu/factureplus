@@ -7,6 +7,7 @@ import { BadgeAppStore } from "@/components/badge-app-store";
 import { Icone, type NomIcone } from "@/components/icones";
 import { PixelMeta } from "@/components/pixel-meta";
 import { Chargement, Logo } from "@/components/ui";
+import { destinationApresConnexion } from "@/lib/apres-connexion";
 import { useSession } from "@/lib/espace";
 
 const ATOUTS: { icone: NomIcone; titre: string; texte: string }[] = [
@@ -21,7 +22,7 @@ export function CadrePublic({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (!chargement && session) router.replace("/tableau-de-bord");
+    if (!chargement && session) router.replace(destinationApresConnexion());
   }, [chargement, session, router]);
 
   // Le formulaire est rendu même pendant la lecture de la session (rendu serveur et navigation instantanés) ;

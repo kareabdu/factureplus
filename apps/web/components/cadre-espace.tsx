@@ -10,6 +10,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { BarreLaterale, OngletsMobile, SECTIONS } from "@/components/barre-laterale";
 import { Icone } from "@/components/icones";
 import { Alerte, Bouton, Champ, ChoixDevise, Chargement, Logo } from "@/components/ui";
+import { noterDestination } from "@/lib/apres-connexion";
 import { EspaceProvider, useDonnees, useEquipe, useSession } from "@/lib/espace";
 import { supabase } from "@/lib/supabase";
 
@@ -19,7 +20,10 @@ export function CadreEspace({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (!chargement && !session) router.replace("/connexion");
+    if (chargement || session) return;
+    // Page demandée (Abonnement depuis un e-mail, par exemple) : retrouvée après la connexion
+    noterDestination(window.location.pathname + window.location.search);
+    router.replace("/connexion");
   }, [chargement, session, router]);
 
   if (chargement || !session) return <Chargement />;

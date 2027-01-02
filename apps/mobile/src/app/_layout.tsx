@@ -62,12 +62,13 @@ function ThemeNavigation({ children }: { children: ReactNode }) {
  */
 function Navigation() {
   const { session, userId, chargement: chargementSession, reinitialisation } = useSession();
-  const { equipe, chargement, erreur } = useEquipe();
+  const { equipe, chargement, erreur, abonnement, peut } = useEquipe();
   const connecte = !!session;
   const accesEspace = connecte && !reinitialisation;
   const pret = accesEspace && !!equipe;
   useLienRecuperation();
-  useRetourApresConnexion(pret);
+  // Propriétaire dont l'accès finit bientôt ou a expiré (un employé dépend de l'abonnement du propriétaire)
+  useRetourApresConnexion(pret, abonnement ? abonnement.avertir && abonnement.etat !== 'admin' && peut('abonnement') : null);
   useNotificationsStock(pret, equipe?.id ?? null, userId);
 
   if (chargementSession || (connecte && chargement && !erreur)) return <ChargementPlein />;
